@@ -503,6 +503,30 @@
   color: var(--text-tertiary);
 }
 
+.taller-chip {
+  display: inline-block;
+  margin-bottom: 0.35rem;
+  padding: 1px 7px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-secondary);
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.filtro-taller {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.82rem;
+
+  &:focus-visible { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+}
+
 .asignado-chip {
   display: inline-flex;
   align-items: center;

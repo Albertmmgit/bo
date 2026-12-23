@@ -23,8 +23,11 @@ export interface DatosComentario {
 export class ComentarioService {
   private http = inject(HttpClient);
 
-  obtenerMencionables(seccion: Seccion): Observable<UsuarioMencionable[]> {
-    return this.http.get<UsuarioMencionable[]>(`${environment.apiUrl}/usuarios/mencionables`, { params: { seccion } });
+  /** Quienes tienen acceso a la sección o, si se indica, a ese tablero. */
+  obtenerMencionables(seccion: Seccion, tableroId?: string): Observable<UsuarioMencionable[]> {
+    return this.http.get<UsuarioMencionable[]>(`${environment.apiUrl}/usuarios/mencionables`, {
+      params: tableroId ? { seccion, tableroId } : { seccion }
+    });
   }
 
   /** Guarda el comentario y devuelve la tarjeta actualizada. */

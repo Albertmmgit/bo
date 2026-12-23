@@ -4,7 +4,7 @@
     <p class="carroceria__subtitle">Selecciona un tablero para gestionar el trabajo</p>
   </div>
 
-  <app-seguimiento-incidencias tipo="carroceria" [tableros]="servicio.getTableros()" (estadoCambiado)="onIncidenciaCambiada($event)">
+  <app-seguimiento-incidencias tipo="carroceria" [tableros]="servicio.getTableros()" (estadoCambiado)="onIncidenciaCambiada($event)" (catalogoCambiado)="servicio.refrescarTodos().subscribe()">
     <app-tableros-grid [servicio]="servicio" />
   </app-seguimiento-incidencias>
 </div>

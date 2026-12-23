@@ -5,6 +5,7 @@ import { NotificacionesCampanaComponent } from '../shared/components/notificacio
 import { NotificacionAvisoComponent } from '../shared/components/notificacion-aviso/notificacion-aviso.component';
 import { SECCIONES } from '../core/models/roles';
 import { AuthService } from '../core/services/auth.service';
+import { environment } from '../../environments/environment';
 
 @Component({
   selector: 'app-home',
@@ -18,6 +19,7 @@ export class HomeComponent {
   public authService = inject(AuthService);
 
   sidebarOpen = true;
+  readonly pruebas = environment.pruebas;
 
   menuItems = computed(() => {
     const auth = this.authService;

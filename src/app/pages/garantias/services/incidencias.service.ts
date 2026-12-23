@@ -37,13 +37,6 @@ export type DatosIncidencia = Pick<
   'incidencia' | 'tipo' | 'estado' | 'caducada' | 'observaciones'
 >;
 
-export const MOTIVOS_INCIDENCIA = [
-  'NO ESPECIFICA CAMPAÑA',
-  'NO ESTAN CARGADOS LOS MATERIALES',
-  'OPERADOR NO FICHADO',
-  'OTRA'
-];
-
 export const ESTADOS_INCIDENCIA = ['PENDIENTE', 'RESUELTA', 'ANULADA - CERRADA'];
 
 @Injectable({ providedIn: 'root' })

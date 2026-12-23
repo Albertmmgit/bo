@@ -1,0 +1,52 @@
+<p class="nota">Incidencias que se pueden anotar en {{ nombreSeccion }}. Al cambiar una descripción, se actualiza también donde ya esté anotada.</p>
+
+<form class="nueva" (ngSubmit)="crear()">
+  <input type="text" name="nueva" maxlength="100" placeholder="Descripción de la nueva incidencia…" aria-label="Descripción de la nueva incidencia" [(ngModel)]="nueva" />
+  <button type="submit" class="boton boton--principal" [disabled]="ocupado || cargando || !nueva.trim()">Añadir</button>
+</form>
+
+@if (error) { <p class="error" role="alert">{{ error }}</p> }
+
+<div class="tabla">
+  <table>
+    <thead>
+      <tr><th>Descripción</th><th>Sección</th><th><span class="oculto">Acciones</span></th></tr>
+    </thead>
+    <tbody>
+      @for (i of incidencias; track i.id) {
+        <tr>
+          @if (editandoId === i.id) {
+            <td>
+              <input type="text" name="descripcion" maxlength="100" aria-label="Descripción" [(ngModel)]="descripcion" (keydown.enter)="guardar(i)" (keydown.escape)="cancelar()" />
+            </td>
+            <td>{{ nombreSeccion }}</td>
+            <td class="acciones">
+              <button type="button" class="boton" (click)="cancelar()">Cancelar</button>
+              <button type="button" class="boton boton--principal" [disabled]="ocupado || !descripcion.trim()" (click)="guardar(i)">Guardar</button>
+            </td>
+          } @else {
+            <td>{{ i.descripcion }}</td>
+            <td>{{ nombreSeccion }}</td>
+            <td class="acciones">
+              <button type="button" class="boton" [attr.aria-label]="'Editar ' + i.descripcion" [disabled]="ocupado" (click)="editar(i)">Editar</button>
+              <button type="button" class="boton boton--eliminar" [attr.aria-label]="'Eliminar ' + i.descripcion" [disabled]="ocupado" (click)="eliminar(i)">Eliminar</button>
+            </td>
+          }
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="3" class="vacio">
+            @if (cargando) {
+              Cargando incidencias…
+            } @else if (hayError) {
+              No se han podido cargar las incidencias.
+              <button type="button" class="boton" (click)="cargar()">Reintentar</button>
+            } @else {
+              Todavía no hay incidencias. Añade la primera.
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

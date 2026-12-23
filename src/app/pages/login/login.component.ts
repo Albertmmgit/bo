@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { environment } from '../../../environments/environment';
 
 /** El mismo que exige el servidor. */
 const MIN_PASSWORD = 8;
@@ -33,6 +34,9 @@ export class LoginComponent {
 
   /** Acceso con el usuario demo. En la versión de producción no aparece. */
   readonly conDemo = isDevMode();
+  readonly pruebas = environment.pruebas;
+  /** El servidor de pruebas se duerme sin uso y tarda hasta un minuto en despertar. */
+  servidorArrancando = false;
 
   // Formulario Recuperación
   recuperarEmail = '';
@@ -47,6 +51,7 @@ export class LoginComponent {
   nombreUsuarioPrimerIngreso = '';
 
   constructor() {
+    if (this.pruebas) this.despertarServidor();
     // Volvió con la contraseña provisional sin cambiar
     const usuario = this.authService.currentUser();
     if (usuario?.debeCambiarPassword) {
@@ -60,6 +65,16 @@ export class LoginComponent {
     this.mensajeError = '';
     this.mensajeExito = '';
     this.pasoRecuperacion = 1;
+  }
+
+  private despertarServidor(): void {
+    const aviso = setTimeout(() => (this.servidorArrancando = true), 2500);
+    fetch(environment.apiUrl, { mode: 'no-cors' })
+      .catch(() => undefined)
+      .finally(() => {
+        clearTimeout(aviso);
+        this.servidorArrancando = false;
+      });
   }
 
   private entrar(): void {

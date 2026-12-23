@@ -33,8 +33,9 @@ export class TarjetaArchivadaService {
     return this.archivadas;
   }
 
-  getArchivadasPorTablero(tableroId: string): Tarjeta[] {
-    return this.archivadas.filter(t => t.origenTableroId === tableroId);
+  /** Las del tablero o, si es el general, las de todos los talleres. */
+  getArchivadasPorTablero({ id, general }: Tablero): Tarjeta[] {
+    return this.archivadas.filter(t => (general ? t.origenTableroId?.startsWith('r') : t.origenTableroId === id));
   }
 
   archivarTarjeta(tarjeta: Tarjeta, tablero: Tablero, columna: Columna): void {
@@ -42,8 +43,8 @@ export class TarjetaArchivadaService {
       ...tarjeta,
       archivada: true,
       fechaArchivado: new Date(),
-      origenTableroId: tablero.id,
-      origenTableroNombre: tablero.nombre,
+      origenTableroId: tarjeta.tableroId ?? tablero.id,
+      origenTableroNombre: tarjeta.tableroNombre ?? tablero.nombre,
       origenColumnaNombre: columna.nombre,
       incidencia: tarjeta.incidencia || 'Sin incidencia'
     };
@@ -70,6 +71,10 @@ export class TarjetaArchivadaService {
       columnaDestino = tablero.columnas[0];
     }
 
+    // Desde el general vuelve a su taller
+    const enGeneral = tablero.general;
+    tarjeta.tableroId = enGeneral ? tarjeta.origenTableroId : undefined;
+    tarjeta.tableroNombre = enGeneral ? tarjeta.origenTableroNombre : undefined;
     tarjeta.archivada = false;
     delete tarjeta.fechaArchivado;
     insertarPorFecha(columnaDestino.tarjetas, tarjeta);

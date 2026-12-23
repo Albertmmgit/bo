@@ -28,6 +28,10 @@ export class TableroEditorComponent implements OnInit {
   ocupado = false;
   error = '';
 
+  get hayGeneral(): boolean {
+    return this.servicio.getTableros().some(t => t.general);
+  }
+
   ngOnInit(): void {
     if (!this.tablero) return;
     const { nombre, descripcion, icono, color } = this.tablero;

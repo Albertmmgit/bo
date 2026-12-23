@@ -3,7 +3,7 @@ import { Component, EventEmitter, HostListener, Input, OnInit, Output, inject } 
 import { FormsModule } from '@angular/forms';
 import { Observable, finalize, forkJoin } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
-import { Etiqueta, INCIDENCIAS, Tablero } from '../../../pages/carroceria/models/tablero.model';
+import { Etiqueta, Tablero } from '../../../pages/carroceria/models/tablero.model';
 import {
   Accion,
   Automatizacion,
@@ -13,6 +13,7 @@ import {
   RESPONSABLE,
   TipoAccion
 } from '../../services/automatizacion.service';
+import { CatalogoIncidenciasService } from '../../services/catalogo-incidencias.service';
 import { ComentarioService, UsuarioMencionable } from '../../services/comentario.service';
 import { EtiquetaService } from '../../services/etiqueta.service';
 
@@ -47,6 +48,7 @@ export class AutomatizacionesComponent implements OnInit {
   private servicio = inject(AutomatizacionService);
   private etiquetaService = inject(EtiquetaService);
   private comentarioService = inject(ComentarioService);
+  private catalogoIncidencias = inject(CatalogoIncidenciasService);
   private auth = inject(AuthService);
 
   @Input({ required: true }) tablero!: Tablero;
@@ -54,11 +56,11 @@ export class AutomatizacionesComponent implements OnInit {
 
   readonly disparadores = DISPARADORES;
   readonly tiposAccion = ACCIONES;
-  readonly incidencias = INCIDENCIAS.slice(1);
   readonly responsable = RESPONSABLE;
 
   reglas: Automatizacion[] = [];
   personas: UsuarioMencionable[] = [];
+  incidencias: string[] = [];
   cargando = true;
   ocupado = false;
   error = '';
@@ -74,13 +76,15 @@ export class AutomatizacionesComponent implements OnInit {
   ngOnInit(): void {
     forkJoin({
       reglas: this.servicio.listar(this.tablero.id),
-      personas: this.comentarioService.obtenerMencionables(this.tablero.tipo)
+      personas: this.comentarioService.obtenerMencionables(this.tablero.tipo, this.tablero.general ? undefined : this.tablero.id),
+      incidencias: this.catalogoIncidencias.listar(this.tablero.tipo ?? 'carroceria')
     })
       .pipe(finalize(() => (this.cargando = false)))
       .subscribe({
-        next: ({ reglas, personas }) => {
+        next: ({ reglas, personas, incidencias }) => {
           this.reglas = reglas;
           this.personas = personas;
+          this.incidencias = incidencias.map(i => i.descripcion);
         },
         error: () => (this.error = 'No se han podido cargar las automatizaciones.')
       });

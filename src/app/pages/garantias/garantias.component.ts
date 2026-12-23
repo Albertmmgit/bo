@@ -6,11 +6,13 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CambiosExpediente, EstadoEnvio, GarantiasService, ExpedienteGarantia } from './services/garantias.service';
-import { IncidenciaGarantia, IncidenciasService, MOTIVOS_INCIDENCIA } from './services/incidencias.service';
+import { IncidenciaGarantia, IncidenciasService } from './services/incidencias.service';
 import { IncidenciaDetalleComponent } from './components/incidencia-detalle/incidencia-detalle.component';
+import { CatalogoIncidenciasComponent } from '../../shared/components/catalogo-incidencias/catalogo-incidencias.component';
 import { PlazoComponent } from '../../shared/components/plazo/plazo.component';
 import { ExpedientesExcelService } from './services/expedientes-excel.service';
 import { AuthService } from '../../core/services/auth.service';
+import { CatalogoIncidenciasService } from '../../shared/services/catalogo-incidencias.service';
 import { CarpetaDestinoService } from '../../shared/services/carpeta-destino.service';
 
 /** Los que se pueden escribir en la tabla de Expedientes. */
@@ -19,18 +21,19 @@ const CAMPOS_EDITABLES = [
 ] as const satisfies (keyof ExpedienteGarantia)[];
 
 export type { ExpedienteGarantia };
-export type PestanaGarantias = 'registro' | 'incidencias' | 'expedientes';
+export type PestanaGarantias = 'registro' | 'incidencias' | 'expedientes' | 'catalogo';
 
 @Component({
   selector: 'app-garantias',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, IncidenciaDetalleComponent, PlazoComponent],
+  imports: [CommonModule, FormsModule, RouterLink, CatalogoIncidenciasComponent, IncidenciaDetalleComponent, PlazoComponent],
   templateUrl: './garantias.component.html',
   styleUrl: './garantias.component.scss'
 })
 export class GarantiasComponent implements OnInit {
   private garantiasService = inject(GarantiasService);
   private incidenciasService = inject(IncidenciasService);
+  private catalogoIncidencias = inject(CatalogoIncidenciasService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
@@ -65,7 +68,8 @@ export class GarantiasComponent implements OnInit {
   incidencias: IncidenciaGarantia[] = [];
   cargandoIncidencias = false;
   errorIncidencias = false;
-  readonly motivosIncidencia = MOTIVOS_INCIDENCIA;
+  /** Las que se pueden anotar en garantías. */
+  motivosIncidencia: string[] = [];
   /** Incidencia pendiente de cada expediente. */
   incidenciaPorExpediente = new Map<string, IncidenciaGarantia>();
   /** Incidencia abierta en la ventana de detalle. */
@@ -84,6 +88,7 @@ export class GarantiasComponent implements OnInit {
 
   ngOnInit(): void {
     this.cargarExpedientes();
+    this.cargarMotivos();
     // Al llegar desde una notificación o un correo, ?incidencia=ID abre esa incidencia
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -91,6 +96,19 @@ export class GarantiasComponent implements OnInit {
         const id = params.get('incidencia');
         if (id || !this.incidencias.length) this.cargarIncidencias(id);
       });
+  }
+
+  private cargarMotivos(): void {
+    this.catalogoIncidencias.listar('garantias').subscribe({
+      next: incidencias => (this.motivosIncidencia = incidencias.map(i => i.descripcion)),
+      error: () => this.mostrarToast('❌ No se han podido cargar las incidencias que se pueden anotar.')
+    });
+  }
+
+  /** Las ya anotadas pueden tener ahora otra descripción. */
+  catalogoCambiado(): void {
+    this.cargarMotivos();
+    this.cargarIncidencias();
   }
 
   cargarIncidencias(abrirId: string | null = null): void {

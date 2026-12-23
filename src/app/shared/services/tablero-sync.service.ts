@@ -1,9 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Observable, Subject, catchError, concatMap, defer, finalize, map, of, tap, throwError } from 'rxjs';
+import { Observable, Subject, catchError, concatMap, defer, filter, finalize, map, of, take, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Columna, Tablero, Tarjeta, UsuarioAsignado } from '../../pages/carroceria/models/tablero.model';
+import { mensajeDeError } from '../utils/errores';
 import { NotificacionService } from './notificacion.service';
+
+const SIN_GUARDAR = 'No se ha podido guardar el último cambio. Recarga la página para ver lo que hay guardado.';
 
 /**
  * Guarda en el servidor cada cambio de los tableros en cuanto se produce.
@@ -24,6 +27,7 @@ export class TableroSyncService {
   private enCola = 0;
   /** Aumenta cada vez que empieza o termina un cambio. */
   revision = 0;
+  private operacionTerminada$ = new Subject<void>();
   /** Id de cada tarjeta cuando termina de guardarse. */
   readonly tarjetaGuardada$ = new Subject<string>();
 
@@ -37,7 +41,8 @@ export class TableroSyncService {
               // Con un 401 el interceptor ya lleva al login
               if (err.status !== 401) {
                 this.notificacionService.mostrarAviso({
-                  texto: 'No se ha podido guardar el último cambio. Recarga la página para ver lo que hay guardado.'
+                  // Con un 409 el servidor explica por qué no se puede
+                  texto: err.status === 409 ? mensajeDeError(err, SIN_GUARDAR) : SIN_GUARDAR
                 });
               }
               return of(null);
@@ -57,8 +62,18 @@ export class TableroSyncService {
         finalize(() => {
           this.enCola--;
           this.revision++;
+          this.operacionTerminada$.next();
         })
       )
+    );
+  }
+
+  /** Emite una vez, cuando no quede nada por guardar. */
+  todoGuardado(): Observable<void> {
+    if (!this.guardando) return of(undefined);
+    return this.operacionTerminada$.pipe(
+      filter(() => !this.guardando),
+      take(1)
     );
   }
 

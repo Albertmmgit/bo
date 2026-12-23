@@ -1,6 +1,6 @@
 <div class="tableros-grid">
   @for (tablero of servicio.getTableros(); track tablero.id) {
-    <article class="tablero-card">
+    <article class="tablero-card" [class.tablero-card--general]="tablero.general">
       <a class="tablero-card__enlace" [routerLink]="[servicio.ruta, tablero.id]">
         <div class="tablero-card__cover" [style.border-top-color]="tablero.color">
           <span class="tablero-card__icono">{{ tablero.icono }}</span>
@@ -22,7 +22,7 @@
     } @else if (servicio.hayError) {
       <p class="aviso">No se han podido cargar los tableros. <button type="button" (click)="cargar()">Reintentar</button></p>
     } @else {
-      <p class="aviso">Todavía no hay tableros en esta sección.</p>
+      <p class="aviso">{{ sinTaller ? 'Todavía no tienes un taller asignado. Pídeselo a un administrador.' : 'Todavía no hay tableros en esta sección.' }}</p>
     }
   }
 

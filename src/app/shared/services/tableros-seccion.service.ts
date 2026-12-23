@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { EMPTY, Observable, catchError, exhaustMap, filter, fromEvent, map, merge, of, shareReplay, tap, timer } from 'rxjs';
+import { EMPTY, Observable, catchError, exhaustMap, filter, fromEvent, map, merge, of, shareReplay, switchMap, tap, timer } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Tablero, Tarjeta } from '../../pages/carroceria/models/tablero.model';
 import { fusionarTablero } from '../utils/fusionar-tablero';
@@ -79,10 +79,11 @@ export abstract class TablerosSeccionService {
 
   /**
    * Mantiene al día el tablero abierto: al entrar, cada pocos segundos y al volver a la
-   * pestaña. `enPantalla` devuelve null cuando no conviene cambiar nada.
+   * pestaña. Al entrar espera a que se guarde lo pendiente, que puede ser de este tablero
+   * hecho desde el general o al revés. `enPantalla` devuelve null cuando no conviene cambiar nada.
    */
   mantenerActualizado(enPantalla: () => TableroEnPantalla | null, alEntrar: Observable<unknown>): Observable<unknown> {
-    return merge(alEntrar, timer(REFRESCO_MS, REFRESCO_MS), fromEvent(document, 'visibilitychange')).pipe(
+    return merge(alEntrar.pipe(switchMap(() => this.sync.todoGuardado())), timer(REFRESCO_MS, REFRESCO_MS), fromEvent(document, 'visibilitychange')).pipe(
       filter(() => !document.hidden),
       exhaustMap(() => {
         const id = enPantalla()?.tablero.id;
@@ -130,14 +131,23 @@ export abstract class TablerosSeccionService {
   actualizar(tablero: Tablero, datos: DatosTablero): Observable<Tablero> {
     return this.http.put<Tablero>(`${this.apiUrl}/${tablero.id}`, datos).pipe(
       // Solo sus datos: las columnas locales pueden tener cambios aún sin guardar
-      tap(({ nombre, descripcion, icono, color }) => Object.assign(tablero, { nombre, descripcion, icono, color }))
+      tap(({ nombre, descripcion, icono, color }) => Object.assign(tablero, { nombre, descripcion, icono, color })),
+      tap(() => this.refrescarGeneral())
     );
   }
 
   eliminar(tablero: Tablero): Observable<unknown> {
     return this.http
       .delete(`${this.apiUrl}/${tablero.id}`)
-      .pipe(tap(() => (this.tableros = this.tableros.filter(t => t.id !== tablero.id))));
+      .pipe(
+        tap(() => (this.tableros = this.tableros.filter(t => t.id !== tablero.id))),
+        tap(() => this.refrescarGeneral())
+      );
+  }
+
+  /** El general muestra el nombre y las tarjetas de los demás. */
+  private refrescarGeneral(): void {
+    if (this.tableros.some(t => t.general)) this.refrescarTodos().subscribe();
   }
 
   getTableros(): Tablero[] {

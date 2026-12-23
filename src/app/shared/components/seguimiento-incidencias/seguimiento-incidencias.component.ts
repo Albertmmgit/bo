@@ -11,24 +11,25 @@ import {
 } from '../../services/incidencias-tarjeta.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificacionService } from '../../services/notificacion.service';
+import { CatalogoIncidenciasComponent } from '../catalogo-incidencias/catalogo-incidencias.component';
 import { PlazoComponent } from '../plazo/plazo.component';
 import { TarjetasArchivadasComponent } from '../tarjetas-archivadas/tarjetas-archivadas.component';
 import { Tablero } from '../../../pages/carroceria/models/tablero.model';
 import { MiDiaService } from '../../../pages/mi-dia/services/mi-dia.service';
 import { normalizar } from '../../utils/menciones';
 
-type Pestana = 'tableros' | 'incidencias' | 'completadas';
+type Pestana = 'tableros' | 'incidencias' | 'completadas' | 'catalogo';
 
 const MS_DIA = 86_400_000;
 
 /**
- * Pestañas "Tableros", "Incidencias" y "Completadas" de un módulo. Los tableros se pasan como contenido:
+ * Pestañas "Tableros", "Incidencias", "Completadas" y, para los administradores, "Gestionar incidencias". Los tableros se pasan como contenido:
  * <app-seguimiento-incidencias tipo="renting"> …tableros… </app-seguimiento-incidencias>
  */
 @Component({
   selector: 'app-seguimiento-incidencias',
   standalone: true,
-  imports: [DatePipe, FormsModule, PlazoComponent, TarjetasArchivadasComponent],
+  imports: [CatalogoIncidenciasComponent, DatePipe, FormsModule, PlazoComponent, TarjetasArchivadasComponent],
   templateUrl: './seguimiento-incidencias.component.html',
   styleUrl: './seguimiento-incidencias.component.scss'
 })
@@ -44,6 +45,8 @@ export class SeguimientoIncidenciasComponent implements OnInit {
   @Input() tableros: Tablero[] = [];
   /** Incidencia resuelta o reabierta, para actualizar el tablero ya cargado. */
   @Output() estadoCambiado = new EventEmitter<IncidenciaTarjeta>();
+  /** Se ha cambiado una incidencia de la sección: las tarjetas pueden tener otra descripción. */
+  @Output() catalogoCambiado = new EventEmitter<void>();
 
   pestana: Pestana = 'tableros';
   incidencias: IncidenciaTarjeta[] = [];
@@ -64,7 +67,9 @@ export class SeguimientoIncidenciasComponent implements OnInit {
   ngOnInit(): void {
     // En la URL para que "atrás" desde una tarjeta vuelva a esta pestaña
     const pestana = this.route.snapshot.queryParamMap.get('pestana');
-    if (pestana === 'incidencias' || pestana === 'completadas') this.pestana = pestana;
+    if (pestana === 'incidencias' || pestana === 'completadas' || (pestana === 'catalogo' && this.puedeEditar)) {
+      this.pestana = pestana;
+    }
     this.cargar();
   }
 

@@ -68,6 +68,14 @@
       🗂️ Expedientes
       <span class="gtab-badge">{{ expedientes.length }}</span>
     </button>
+    <button
+      type="button" role="tab"
+      class="gtab"
+      [class.active]="pestanaActiva === 'catalogo'"
+      (click)="seleccionarPestana('catalogo')"
+    >
+      ⚙️ Gestionar incidencias
+    </button>
     }
   </nav>
 
@@ -512,9 +520,16 @@
     </main>
   }
 
+  @if (pestanaActiva === 'catalogo') {
+    <main class="catalogo-body">
+      <app-catalogo-incidencias seccion="garantias" (cambio)="catalogoCambiado()" />
+    </main>
+  }
+
   @if (incidenciaAbierta; as inc) {
     <app-incidencia-detalle
       [incidencia]="inc"
+      [motivos]="motivosIncidencia"
       [soloLectura]="!puedeEditar"
       (guardada)="incidenciaGuardada($event)"
       (cerrar)="cerrarIncidencia()"

@@ -44,7 +44,7 @@
         }
       </div>
       <div class="topbar-actions">
-        @if (!soloLectura) {
+        @if (!soloLectura && puedeGestionar) {
           <button class="btn-delete-card" (click)="eliminarTarjeta()" title="Eliminar tarjeta">
             🗑️ Eliminar
           </button>
@@ -97,6 +97,12 @@
 
         <!-- Meta: referencia, prioridad, fecha, incidencia -->
         <div class="tarjeta-meta">
+          @if (tarjeta.tableroNombre) {
+            <div class="meta-item">
+              <span class="meta-icon">🔧</span>
+              <span class="meta-text">{{ tarjeta.tableroNombre }}</span>
+            </div>
+          }
           @if (tarjeta.descripcion) {
             <div class="meta-item">
               <span class="meta-icon">📍</span>
@@ -124,17 +130,17 @@
           <div class="meta-item meta-asignado">
             <span class="meta-icon">👤</span>
             <span class="meta-label">Asignada a:</span>
-            @if (soloLectura && tarjeta.asignadoA) {
+            @if ((soloLectura || !puedeGestionar) && tarjeta.asignadoA) {
               <span class="asignado-pill">
                 <span class="asignado-avatar" [style.background]="tarjeta.asignadoA.colorAvatar">
                   {{ tarjeta.asignadoA.iniciales }}
                 </span>
                 <span class="asignado-nombre">{{ tarjeta.asignadoA.nombre }}</span>
               </span>
-            } @else if (soloLectura) {
+            } @else if (soloLectura || !puedeGestionar) {
               <span class="meta-text">Sin asignar</span>
             }
-            @if (!soloLectura) {
+            @if (!soloLectura && puedeGestionar) {
               <select
                 class="asignado-select"
                 aria-label="Asignar la tarjeta a"
@@ -160,7 +166,7 @@
               [disabled]="soloLectura"
               [class.has-issue]="tarjeta.incidencia && tarjeta.incidencia !== 'Sin incidencia'"
             >
-              @for (inc of incidenciasDisponibles; track inc) {
+              @for (inc of opcionesIncidencia; track inc) {
                 <option [value]="inc">{{ inc }}</option>
               }
             </select>
@@ -292,6 +298,7 @@
       <app-comentarios-panel
         #panel
         [seccion]="esCarroceria ? 'carroceria' : 'renting'"
+        [tableroId]="suTableroId"
         [comentarios]="tarjeta.comentarios"
         [color]="tableroColor"
         [guardar]="guardarComentario"

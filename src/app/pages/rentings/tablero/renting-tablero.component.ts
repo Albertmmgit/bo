@@ -55,6 +55,8 @@ export class RentingTableroComponent implements OnInit {
   automatizacionesAbierto = false;
   modalArchivadasAbierto: boolean = false;
   textoBusqueda: string = '';
+  /** Id del taller que se muestra en el tablero general; vacío, todos. */
+  filtroTaller = '';
   /** Filtros rápidos activos; null, ninguno. */
   cumpleFiltros: CumpleFiltros | null = null;
 
@@ -73,6 +75,7 @@ export class RentingTableroComponent implements OnInit {
   nuevaDescDetalleTarjeta: string = '';
   nuevaPrioridadTarjeta: Prioridad = 'media';
   nuevasEtiquetasSeleccionadas: Etiqueta[] = [];
+  nuevoTaller = '';
 
   paletaColores: string[] = [
     '#0284c7', '#059669', '#7c3aed', '#be185d', '#e67e22',
@@ -87,6 +90,16 @@ export class RentingTableroComponent implements OnInit {
     return this.authService.puedeEditar('renting');
   }
 
+  /** También los usuarios del taller, en su tablero. */
+  get puedeEditarTarjetas(): boolean {
+    return !!this.tablero && this.authService.puedeEditarTarjetas(this.tablero);
+  }
+
+  /** Para elegir dónde se crea una tarjeta y filtrar, desde el tablero general. */
+  get talleres(): Tablero[] {
+    return this.rentingService.getTableros().filter(t => !t.general);
+  }
+
   /** El catálogo de etiquetas es común a todas las secciones. */
   get puedeGestionarEtiquetas(): boolean {
     return this.authService.esAdminGeneral();
@@ -94,7 +107,7 @@ export class RentingTableroComponent implements OnInit {
 
   get totalArchivadas(): number {
     if (!this.tablero) return 0;
-    return this.archivadasService.getArchivadasPorTablero(this.tablero.id).length;
+    return this.archivadasService.getArchivadasPorTablero(this.tablero).length;
   }
 
   get todasLasEtiquetas(): Etiqueta[] {
@@ -128,6 +141,7 @@ export class RentingTableroComponent implements OnInit {
         if (tablero !== this.tablero) {
           this.tarjetaSeleccionada = null;
           this.tablero = tablero;
+          this.filtroTaller = '';
           this.entrada$.next();
         }
         if (id && tarjetaId) {
@@ -176,7 +190,8 @@ export class RentingTableroComponent implements OnInit {
 
   getTarjetasFiltradas(columna: Columna): Tarjeta[] {
     const query = this.textoBusqueda.trim().toLowerCase();
-    const tarjetas = this.cumpleFiltros ? columna.tarjetas.filter(this.cumpleFiltros) : columna.tarjetas;
+    let tarjetas = this.cumpleFiltros ? columna.tarjetas.filter(this.cumpleFiltros) : columna.tarjetas;
+    if (this.filtroTaller) tarjetas = tarjetas.filter(t => t.tableroId === this.filtroTaller);
     if (!query) return tarjetas;
 
     return tarjetas.filter(t => {
@@ -271,12 +286,17 @@ export class RentingTableroComponent implements OnInit {
     event.stopPropagation();
     if (!this.tablero) return;
 
-    const tieneTarjetas = columna.tarjetas.length > 0;
-    const confirmMsg = tieneTarjetas
-      ? `La columna "${columna.nombre}" contiene ${columna.tarjetas.length} tarjetas. ¿Seguro que deseas eliminarla junto con todas sus tarjetas?`
-      : `¿Eliminar la columna "${columna.nombre}"?`;
-
-    if (confirm(`${confirmMsg} También se eliminarán las automatizaciones que la usen.`)) {
+    if (columna.tarjetas.length) {
+      this.notificacionService.mostrarAviso({
+        texto: `Mueve antes las tarjetas de «${columna.nombre}»: la columna es común a todos los talleres.`
+      });
+      return;
+    }
+    if (
+      confirm(
+        `¿Eliminar la columna "${columna.nombre}" de todos los talleres? También se eliminarán las automatizaciones que la usen.`
+      )
+    ) {
       this.tablero.columnas = this.tablero.columnas.filter(c => c.id !== columna.id);
       this.sync.eliminarColumna(this.tablero, columna.id);
     }
@@ -289,6 +309,7 @@ export class RentingTableroComponent implements OnInit {
     this.nuevaDescDetalleTarjeta = '';
     this.nuevaPrioridadTarjeta = 'media';
     this.nuevasEtiquetasSeleccionadas = [];
+    this.nuevoTaller = this.filtroTaller;
     this.modalCrearTarjetaAbierto = true;
   }
 
@@ -304,6 +325,8 @@ export class RentingTableroComponent implements OnInit {
   guardarNuevaTarjeta(): void {
     const titulo = this.nuevoTituloTarjeta.trim();
     if (!titulo || !this.tablero || !this.columnaDestinoParaTarjeta) return;
+    const taller = this.tablero.general ? this.talleres.find(t => t.id === this.nuevoTaller) : undefined;
+    if (this.tablero.general && !taller) return;
 
     const nuevaTarjeta: Tarjeta = {
       id: nuevoId('rt'),
@@ -313,7 +336,8 @@ export class RentingTableroComponent implements OnInit {
       prioridad: this.nuevaPrioridadTarjeta,
       etiquetas: this.nuevasEtiquetasSeleccionadas.map(e => ({ ...e })),
       comentarios: [],
-      fechaCreacion: new Date()
+      fechaCreacion: new Date(),
+      ...(taller && { tableroId: taller.id, tableroNombre: taller.nombre })
     };
 
     insertarPorFecha(this.columnaDestinoParaTarjeta.tarjetas, nuevaTarjeta);
@@ -349,7 +373,7 @@ export class RentingTableroComponent implements OnInit {
   }
 
   guardarTarjeta(tarjeta: Tarjeta | null): void {
-    if (this.tablero && tarjeta && this.puedeEditar) {
+    if (this.tablero && tarjeta && this.puedeEditarTarjetas) {
       this.sync.guardarTarjeta(this.tablero, tarjeta);
     }
   }

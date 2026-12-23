@@ -22,6 +22,11 @@ export class TablerosGridComponent implements OnInit {
   /** Tablero que se edita; sin él, el editor crea uno. */
   enEdicion?: Tablero;
 
+  /** Un usuario de renting al que no se le ha asignado taller no ve ninguno. */
+  get sinTaller(): boolean {
+    return this.servicio.tipo === 'renting' && !this.auth.puedeEditar('renting') && !this.auth.currentUser()?.tableroId;
+  }
+
   ngOnInit(): void {
     if (this.servicio.getTableros().length) this.servicio.refrescarTodos().subscribe();
     else this.cargar();

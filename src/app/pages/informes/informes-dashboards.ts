@@ -58,7 +58,8 @@ export function aFecha(valor: Date | string | null | undefined): Date | null {
 export function ordenesActivas(tableros: Tablero[], modulo: Modulo): Orden[] {
   return tableros.flatMap(t =>
     t.columnas.flatMap(c =>
-      c.tarjetas.map(tarjeta => ({
+      // El tablero general repite las tarjetas de los talleres
+      c.tarjetas.filter(tarjeta => !t.general || tarjeta.tableroId === t.id).map(tarjeta => ({
         modulo,
         grupo: t.nombre,
         fecha: aFecha(tarjeta.fechaCreacion),

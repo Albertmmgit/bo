@@ -25,13 +25,13 @@
         }
       </div>
       @if (!tablero) {
-        <p class="nota">Se creará con las columnas Pendiente, En proceso y Completado. Podrás cambiarlas después.</p>
+        <p class="nota">{{ hayGeneral ? 'Se creará con las columnas del tablero general, que son comunes a todos los talleres.' : 'Se creará con las columnas Pendiente, En proceso y Completado. Podrás cambiarlas después.' }}</p>
       }
       @if (error) { <p class="error" role="alert">{{ error }}</p> }
     </div>
 
     <footer>
-      @if (tablero) {
+      @if (tablero && !tablero.general) {
         <button type="button" class="eliminar" [disabled]="ocupado" (click)="eliminar()">Eliminar tablero</button>
       }
       <button type="button" class="secundario" (click)="cerrar.emit()">Cancelar</button>

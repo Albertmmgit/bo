@@ -16,6 +16,7 @@ export class RentingsComponent {
   servicio = inject(RentingTableroService);
 
   onIncidenciaCambiada(inc: IncidenciaTarjeta): void {
-    aplicarIncidenciaEnTablero(this.servicio.getTableroById(inc.tableroId), inc);
+    // Está en el de su taller y en el general
+    this.servicio.getTableros().forEach(t => aplicarIncidenciaEnTablero(t, inc));
   }
 }

@@ -89,6 +89,12 @@
     border: 1px solid rgba(52, 199, 89, 0.24);
     color: var(--color-success-text);
   }
+
+  &.alert-pruebas {
+    background: var(--color-warning-bg);
+    border: 1px solid rgba(255, 159, 10, 0.24);
+    color: var(--color-warning-text);
+  }
 }
 
 .auth-form {

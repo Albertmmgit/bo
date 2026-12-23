@@ -71,7 +71,7 @@
                 <span class="role-pill" [attr.data-role]="u.rol">
                   {{ u.rol }}
                 </span>
-                @if (u.seccion) { <small class="seccion">{{ nombreSeccion(u.seccion) }}</small> }
+                @if (u.seccion) { <small class="seccion">{{ nombreSeccion(u.seccion) }}{{ esDeTaller(u) ? ' · ' + nombreTaller(u.tableroId) : '' }}</small> }
               </td>
               <td>
                 <button
@@ -156,7 +156,17 @@
             </div>
           }
 
-          <p class="ayuda-rol">{{ ayudaRol[usuarioEdicion.rol!] }}</p>
+          @if (esDeTaller(usuarioEdicion)) {
+            <div class="form-group">
+              <label for="usuario-taller">Taller</label>
+              <select id="usuario-taller" [(ngModel)]="usuarioEdicion.tableroId">
+                <option [ngValue]="null" disabled>Elige su taller</option>
+                @for (t of talleres; track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+              </select>
+            </div>
+          }
+
+          <p class="ayuda-rol">{{ ayuda }}</p>
           @if (error) { <p class="error-form" role="alert">{{ error }}</p> }
         </div>
 

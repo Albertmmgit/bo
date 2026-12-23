@@ -100,7 +100,7 @@ export class TableroComponent implements OnInit {
 
   get totalArchivadas(): number {
     if (!this.tablero) return 0;
-    return this.archivadasService.getArchivadasPorTablero(this.tablero.id).length;
+    return this.archivadasService.getArchivadasPorTablero(this.tablero).length;
   }
 
   get todasLasEtiquetas(): Etiqueta[] {

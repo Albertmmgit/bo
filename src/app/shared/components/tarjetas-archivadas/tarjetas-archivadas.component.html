@@ -61,7 +61,7 @@
       } @else if (tableroActual) {
         <label class="filter-toggle">
           <input type="checkbox" [(ngModel)]="verSoloDeEsteTablero" />
-          <span>Solo de <strong>{{ tableroActual.nombre }}</strong></span>
+          <span>Solo de <strong>{{ tableroActual.general ? 'todos los talleres' : tableroActual.nombre }}</strong></span>
         </label>
       }
     </div>
@@ -129,7 +129,7 @@
               } @else {
                 <!-- Columna de procedencia -->
                 <td class="col-columna">
-                  <span class="col-badge">{{ t.origenColumnaNombre || 'General' }}</span>
+                  <span class="col-badge">{{ tableroActual?.general ? t.origenTableroNombre + ' · ' : '' }}{{ t.origenColumnaNombre || 'General' }}</span>
                 </td>
               }
 
@@ -155,7 +155,7 @@
               <td class="col-acciones">
                 <div class="actions-group">
                   @if (tableroDestino(t); as destino) {
-                    <button class="btn-restore" (click)="restaurar(t, destino)" [title]="'Restaurar a ' + destino.nombre">
+                    <button class="btn-restore" (click)="restaurar(t, destino)" [title]="'Restaurar a ' + (destino.general ? t.origenTableroNombre : destino.nombre)">
                       ↩ Restaurar
                     </button>
                   }

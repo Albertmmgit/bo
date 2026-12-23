@@ -7,6 +7,8 @@ import { ROLES, RolUsuario, SECCIONES, Seccion } from '../../core/models/roles';
 import { NotificacionService } from '../../shared/services/notificacion.service';
 import { mensajeDeError } from '../../shared/utils/errores';
 import { InformesDiariosComponent } from './informes-diarios/informes-diarios.component';
+import { Tablero } from '../carroceria/models/tablero.model';
+import { RentingTableroService } from '../rentings/services/renting-tablero.service';
 import { UsuariosService, Usuario, UsuarioCreado } from './services/usuarios.service';
 
 export type { Usuario };
@@ -21,6 +23,7 @@ export type { Usuario };
 export class AdministracionComponent implements OnInit {
   private usuariosService = inject(UsuariosService);
   private notificacionService = inject(NotificacionService);
+  private rentingService = inject(RentingTableroService);
 
   readonly usuarioActual = inject(AuthService).currentUser;
 
@@ -35,11 +38,30 @@ export class AdministracionComponent implements OnInit {
   readonly rolesUsuario = ROLES;
   readonly roles: string[] = ['Todos', ...ROLES];
   readonly secciones = SECCIONES;
-  readonly ayudaRol: Record<RolUsuario, string> = {
+  private readonly ayudaRol: Record<RolUsuario, string> = {
     'Administrador general': 'Acceso a todo. Es el único que crea, modifica o elimina tableros y gestiona usuarios.',
     'Administrador de sección': 'Modifica las columnas y tarjetas de los tableros de su sección.',
     'Usuario de sección': 'Ve los tableros de su sección y responde comentarios. No puede cambiar nada más.'
   };
+
+  /** Tableros de renting de cada taller. */
+  get talleres(): Tablero[] {
+    return this.rentingService.getTableros().filter(t => !t.general);
+  }
+
+  get ayuda(): string {
+    return this.esDeTaller(this.usuarioEdicion)
+      ? 'Solo ve el tablero de su taller, donde crea, edita y mueve tarjetas. No puede completarlas, eliminarlas ni asignarlas.'
+      : this.ayudaRol[this.usuarioEdicion.rol!];
+  }
+
+  esDeTaller({ rol, seccion }: Partial<Usuario>): boolean {
+    return rol === 'Usuario de sección' && seccion === 'renting';
+  }
+
+  nombreTaller(id?: string | null): string {
+    return this.talleres.find(t => t.id === id)?.nombre ?? 'Sin taller';
+  }
 
   modalAbierto: boolean = false;
   usuarioEdicion: Partial<Usuario> = {};
@@ -52,6 +74,7 @@ export class AdministracionComponent implements OnInit {
   copiada = false;
 
   ngOnInit(): void {
+    this.rentingService.asegurarCarga().subscribe();
     this.usuariosService.obtenerUsuarios().subscribe({
       next: usuarios => (this.usuarios = usuarios),
       error: () => (this.errorCarga = true)
@@ -72,12 +95,13 @@ export class AdministracionComponent implements OnInit {
   }
 
   get puedeGuardar(): boolean {
-    const { nombre, email, rol, seccion } = this.usuarioEdicion;
-    return !this.guardando && !!nombre?.trim() && !!email?.trim() && (rol === 'Administrador general' || !!seccion);
+    const { nombre, email, rol, seccion, tableroId } = this.usuarioEdicion;
+    return !this.guardando && !!nombre?.trim() && !!email?.trim() && (rol === 'Administrador general' || !!seccion) &&
+      (!this.esDeTaller(this.usuarioEdicion) || !!tableroId);
   }
 
   abrirCrearUsuario(): void {
-    this.abrirModal(false, { nombre: '', email: '', rol: 'Usuario de sección', seccion: null, estado: 'Activo' });
+    this.abrirModal(false, { nombre: '', email: '', rol: 'Usuario de sección', seccion: null, tableroId: null, estado: 'Activo' });
   }
 
   editarUsuario(usuario: Usuario): void {
@@ -93,8 +117,8 @@ export class AdministracionComponent implements OnInit {
 
   guardarUsuario(): void {
     if (!this.puedeGuardar) return;
-    const { id, nombre, email, rol, seccion, estado } = this.usuarioEdicion;
-    const datos = { nombre, email, rol, seccion, estado };
+    const { id, nombre, email, rol, seccion, tableroId, estado } = this.usuarioEdicion;
+    const datos = { nombre, email, rol, seccion, tableroId, estado };
 
     this.guardando = true;
     this.error = '';

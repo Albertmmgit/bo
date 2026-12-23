@@ -17,7 +17,7 @@
         <label class="campo">
           <span>Incidencia</span>
           <select name="incidencia" [(ngModel)]="form.incidencia">
-            @for (m of motivos; track m) {
+            @for (m of opcionesIncidencia; track m) {
               <option [value]="m">{{ m }}</option>
             }
           </select>

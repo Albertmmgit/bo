@@ -154,6 +154,8 @@
 // ════════════════════════════════════════════════════════════════════════════
 // REGISTRO (tabla hoja de cálculo - Apple minimalista)
 // ════════════════════════════════════════════════════════════════════════════
+.catalogo-body { flex: 1; padding: 1.5rem; overflow-y: auto; }
+
 .registro-body {
   flex: 1;
   overflow: hidden;

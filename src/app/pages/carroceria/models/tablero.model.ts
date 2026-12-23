@@ -1,15 +1,7 @@
 export type Prioridad = 'alta' | 'media' | 'baja';
 
-export const INCIDENCIAS = [
-  'Sin incidencia',
-  'Retraso de recambios',
-  'Pintura defectuosa / Repintar',
-  'Fallo mecánico imprevisto',
-  'Documentación incompleta',
-  'Discrepancia peritaje',
-  'Problema de transporte / Logística'
-] as const;
-export type TipoIncidencia = (typeof INCIDENCIAS)[number];
+/** Valor de las tarjetas que no tienen ninguna. */
+export const SIN_INCIDENCIA = 'Sin incidencia';
 
 export interface Etiqueta {
   id: string;
@@ -70,13 +62,16 @@ export interface Tarjeta {
   origenTableroId?: string;
   origenTableroNombre?: string;
   origenColumnaNombre?: string;
-  incidencia?: TipoIncidencia;
+  incidencia?: string;
   asignadoA?: UsuarioAsignado | null;
   factura?: string;
   metodoTramitacion?: string;
   /** Sin fecha: pendiente de pago. */
   fechaPago?: Date | null;
   pagadaPor?: string;
+  /** Solo en el tablero general: el taller donde está la tarjeta. */
+  tableroId?: string;
+  tableroNombre?: string;
 }
 
 export interface Columna {
@@ -94,5 +89,7 @@ export interface Tablero {
   colorDark: string;
   icono: string;
   tipo: 'carroceria' | 'renting';
+  /** Reúne las tarjetas de todos los talleres. No son copias: cada una sigue en el suyo. */
+  general?: boolean;
   columnas: Columna[];
 }

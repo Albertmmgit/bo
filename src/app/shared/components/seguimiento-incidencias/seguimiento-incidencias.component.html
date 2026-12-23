@@ -11,12 +11,19 @@
   <button type="button" role="tab" [class.activa]="pestana === 'completadas'" [attr.aria-selected]="pestana === 'completadas'" (click)="seleccionar('completadas')">
     📦 Completadas
   </button>
+  @if (puedeEditar) {
+    <button type="button" role="tab" [class.activa]="pestana === 'catalogo'" [attr.aria-selected]="pestana === 'catalogo'" (click)="seleccionar('catalogo')">
+      ⚙️ Gestionar incidencias
+    </button>
+  }
 </nav>
 
 @if (pestana === 'tableros') {
   <ng-content />
 } @else if (pestana === 'completadas') {
   <app-tarjetas-archivadas [tipo]="tipo" [tableros]="tableros" />
+} @else if (pestana === 'catalogo') {
+  <app-catalogo-incidencias [seccion]="tipo" (cambio)="catalogoCambiado.emit()" />
 } @else {
   <div class="resumen">
     <div class="dato"><span>Pendientes</span><strong class="dato--aviso">{{ pendientes }}</strong></div>

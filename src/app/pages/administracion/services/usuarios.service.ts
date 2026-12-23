@@ -10,6 +10,8 @@ export interface Usuario {
   email: string;
   rol: RolUsuario;
   seccion?: Seccion | null;
+  /** Taller de los usuarios de renting. */
+  tableroId?: string | null;
   estado: 'Activo' | 'Inactivo';
   avatarColor: string;
   ultimoAcceso: string;

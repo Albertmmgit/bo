@@ -2,6 +2,7 @@ import { Injectable, signal, computed, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, tap, catchError, map, of, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import type { Tablero } from '../../pages/carroceria/models/tablero.model';
 import { RolUsuario, SECCIONES, Seccion } from '../models/roles';
 
 export interface AuthUser {
@@ -11,6 +12,8 @@ export interface AuthUser {
   rol: RolUsuario;
   /** Vacía en los administradores generales, que acceden a todas. */
   seccion?: Seccion | null;
+  /** Taller de los usuarios de renting: solo ven su tablero. */
+  tableroId?: string | null;
   estado: 'Activo' | 'Inactivo';
   avatarColor: string;
   ultimoAcceso: string;
@@ -53,6 +56,11 @@ export class AuthService {
 
   puedeEditar(seccion: Seccion): boolean {
     return this.puedeVer(seccion) && this.currentUser()?.rol !== 'Usuario de sección';
+  }
+
+  /** Crear, modificar y mover tarjetas: también los usuarios de renting, en el tablero de su taller. */
+  puedeEditarTarjetas({ id, tipo }: Pick<Tablero, 'id' | 'tipo'>): boolean {
+    return this.puedeEditar(tipo) || (tipo === 'renting' && this.currentUser()?.tableroId === id);
   }
 
   /** Administradores generales y de sección. */

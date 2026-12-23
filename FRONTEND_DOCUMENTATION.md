@@ -106,9 +106,9 @@ La barra superior muestra en tiempo real:
 ### 4.0 Roles
 - **Administrador general:** acceso a todo; el único que crea, edita y elimina tableros, gestiona usuarios y cambia el catálogo de etiquetas.
 - **Administrador de sección:** modifica columnas y tarjetas de su sección, las asigna, gestiona las automatizaciones de sus tableros y ve su informe.
-- **Usuario de sección:** ve los tableros de su sección y comenta; el resto es de solo lectura.
+- **Usuario de sección:** ve los tableros de su sección y comenta; el resto es de solo lectura. En Rentings es de un taller: solo ve su tablero y en él crea, edita y mueve tarjetas.
 
-Los permisos se consultan en `AuthService` (`esAdminGeneral`, `puedeVer`, `puedeEditar`). El servidor los comprueba siempre.
+Los permisos se consultan en `AuthService` (`esAdminGeneral`, `puedeVer`, `puedeEditar`, `puedeEditarTarjetas`). El servidor los comprueba siempre.
 
 ### 4.0.1 Mi día (`/mi-dia`)
 Página de inicio de todos los roles: incidencias pendientes, tarjetas asignadas y menciones sin leer, con lo más urgente primero. Los administradores pueden cambiar a «Mi equipo» y marcar incidencias como resueltas. El usuario de sección tiene «Ya está resuelta», que avisa a backoffice para que la cierre; también en la pestaña Incidencias y en la ventana de incidencias de garantías, para cualquiera de su sección aunque no esté etiquetado. También ve aparte, en «Otras de tu sección», las que no son suyas, y cada incidencia indica si está etiquetado. Las incidencias se resuelven en el DMS: la aplicación solo sirve para comunicarlas y seguirlas.
@@ -129,10 +129,13 @@ Solo administradores. Lo que lleva cada persona (tarjetas, incidencias, tareas y
 
 ### 4.0.4 Filtros rápidos y plantillas
 - `shared/components/filtros-tablero`: «Solo las mías», «Sin asignar» y «Vencidas» en los tableros. Se recuerdan en el navegador para cada usuario.
+- `shared/components/catalogo-incidencias`: pestaña «Gestionar incidencias» de Rentings, Carrocería y Garantías, solo para administradores. Al crear una solo se escribe la descripción; la sección es la del módulo. Los selectores de tarjetas, expedientes y automatizaciones usan esa lista.
 - `shared/components/plantillas-manager` y `shared/utils/plantillas.ts`: textos habituales en la caja de comentarios. La matrícula se busca en la descripción o el título; el dato que falta queda entre corchetes.
 
 ### 4.1 Rentings (`/rentings` y `/rentings/:id`)
-- **Tableros Disponibles:** Taller 1 (Aprobación y Formalización), Taller 2 (Transporte y Entrega), Taller 3 (Mantenimientos y Neumáticos) y Backoffice (Renovaciones y Devolución).
+- **Tablero general:** muestra las tarjetas de todos los talleres, con el nombre del suyo y un filtro por taller. Son las mismas tarjetas, no copias: lo que se cambia en él se ve en el taller y al revés (al entrar y, con el tablero abierto, cada 15 segundos). Al crear una hay que elegir el taller.
+- **Tableros de taller:** Taller 1, 2, 3… Cada usuario de renting solo ve el suyo.
+- **Columnas comunes:** un cambio en las columnas vale para el general y todos los talleres.
 - **Crear, Editar y Eliminar Tableros:** desde la lista (`TablerosGridComponent` y `TableroEditorComponent`), solo el administrador general.
 - **Tablero Kanban Interactivo:**
   - Columnas por defecto del flujo comercial y operativo.
@@ -181,7 +184,7 @@ La vista **Tiempos** (`?vista=tiempos`) muestra en Renting los días en cada col
 - Panel de control de usuarios del concesionario y talleres.
 - Filtros por texto (búsqueda en tiempo real por nombre/email) y por rol.
 - **Modal de Creación y Edición:**
-  - Nombre, correo electrónico, rol, sección y estado.
+  - Nombre, correo electrónico, rol, sección, taller (solo en los usuarios de renting) y estado.
   - Al crearse, el usuario se guarda con la contraseña provisional por defecto y se marca para solicitar cambio obligatorio en su primer inicio de sesión.
 - **Toggle Activo/Inactivo:** Permite bloquear o habilitar el acceso de cualquier usuario inmediatamente.
 

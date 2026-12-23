@@ -3,7 +3,7 @@
     <header>
       <div>
         <h3 id="titulo-auto">⚡ {{ form ? (editandoId ? 'Editar automatización' : 'Nueva automatización') : 'Automatizaciones' }}</h3>
-        <small>{{ tablero.nombre }}</small>
+        <small>{{ tablero.nombre }}{{ tablero.general ? ' · se aplican a las tarjetas de todos los talleres' : '' }}</small>
       </div>
       <button type="button" class="cerrar" aria-label="Cerrar" (click)="cerrar.emit()">✕</button>
     </header>

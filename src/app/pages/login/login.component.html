@@ -10,6 +10,18 @@
       <p class="brand-subtitle">Plataforma Integral de Concesionario, Talleres y Rentings</p>
     </div>
 
+    @if (pruebas) {
+      <div class="alert alert-pruebas" role="status">
+        <span class="alert-icon">🧪</span>
+        <span class="alert-text">
+          Versión de pruebas: los datos vuelven a los de ejemplo cuando el servidor se reinicia. No uses datos reales.
+          @if (servidorArrancando) {
+            <strong>El servidor está arrancando, puede tardar un minuto…</strong>
+          }
+        </span>
+      </div>
+    }
+
     <!-- ALERTAS DE ERROR Y ÉXITO -->
     @if (mensajeError) {
       <div class="alert alert-danger">

@@ -10,8 +10,7 @@ import {
   DatosIncidencia,
   ESTADOS_INCIDENCIA,
   IncidenciaGarantia,
-  IncidenciasService,
-  MOTIVOS_INCIDENCIA
+  IncidenciasService
 } from '../../services/incidencias.service';
 
 /** Ventana para anotar una incidencia o ver una existente, con sus comentarios. */
@@ -28,13 +27,14 @@ export class IncidenciaDetalleComponent implements OnInit {
 
   /** Sin `id` es una incidencia nueva: se crea al guardarla o al enviar el primer comentario. */
   @Input({ required: true }) incidencia!: IncidenciaGarantia;
+  /** Las que se pueden anotar en garantías. */
+  @Input() motivos: string[] = [];
   /** Solo permite verla y comentar. */
   @Input() soloLectura = false;
   @ViewChild('panel', { static: true }) panel!: ComentariosPanelComponent;
   @Output() guardada = new EventEmitter<IncidenciaGarantia>();
   @Output() cerrar = new EventEmitter<void>();
 
-  readonly motivos = MOTIVOS_INCIDENCIA;
   readonly estados = ESTADOS_INCIDENCIA;
 
   form!: DatosIncidencia;
@@ -44,6 +44,11 @@ export class IncidenciaDetalleComponent implements OnInit {
 
   ngOnInit(): void {
     this.form = this.datosDe(this.incidencia);
+  }
+
+  /** Incluye la que tiene aunque ya se haya eliminado de la sección. */
+  get opcionesIncidencia(): string[] {
+    return [...new Set([this.incidencia.incidencia, ...this.motivos])];
   }
 
   get hayCambios(): boolean {

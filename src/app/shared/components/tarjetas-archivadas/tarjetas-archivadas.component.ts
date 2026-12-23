@@ -89,10 +89,10 @@ export class TarjetasArchivadasComponent implements OnInit {
           (!this.filtroTablero || t.origenTableroNombre === this.filtroTablero)
       );
     } else {
-      lista = this.archivadasService.getArchivadas();
-      if (this.verSoloDeEsteTablero && this.tableroActual) {
-        lista = lista.filter(t => t.origenTableroId === this.tableroActual?.id);
-      }
+      lista =
+        this.verSoloDeEsteTablero && this.tableroActual
+          ? this.archivadasService.getArchivadasPorTablero(this.tableroActual)
+          : this.archivadasService.getArchivadas();
     }
 
     const q = this.filtroTexto.trim().toLowerCase();

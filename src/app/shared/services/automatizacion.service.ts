@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Prioridad, TipoIncidencia } from '../../pages/carroceria/models/tablero.model';
+import { Prioridad } from '../../pages/carroceria/models/tablero.model';
 
 export type Disparador = 'entra_columna' | 'crear' | 'incidencia' | 'dias_en_columna' | 'plazo_vencido';
 
@@ -35,7 +35,7 @@ export interface DatosAutomatizacion {
   /** Solo con dias_en_columna. */
   dias?: number | null;
   /** Null: cualquier incidencia. */
-  incidencia?: TipoIncidencia | null;
+  incidencia?: string | null;
   acciones: Accion[];
 }
 

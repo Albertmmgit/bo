@@ -30,6 +30,8 @@ export class ComentariosPanelComponent implements OnInit {
   @ViewChild('cajaComentario', { static: true }) private caja!: ElementRef<HTMLTextAreaElement>;
   /** Solo se puede avisar a quien tiene acceso a ella. */
   @Input({ required: true }) seccion!: Seccion;
+  /** Tablero de la tarjeta, si la tiene. */
+  @Input() tableroId?: string;
   @Input({ required: true }) comentarios: Comentario[] = [];
   /** Guarda el comentario; quien lo implementa actualiza también `comentarios`. */
   @Input({ required: true }) guardar!: (datos: DatosComentario) => Observable<Comentario[]>;
@@ -66,7 +68,7 @@ export class ComentariosPanelComponent implements OnInit {
 
   ngOnInit(): void {
     this.cargarPlantillas();
-    this.comentarioService.obtenerMencionables(this.seccion).subscribe({
+    this.comentarioService.obtenerMencionables(this.seccion, this.tableroId).subscribe({
       next: usuarios => (this.mencionables = usuarios.filter(u => u.id !== this.usuario.id)),
       error: () => {} // Sin la lista se puede seguir comentando
     });

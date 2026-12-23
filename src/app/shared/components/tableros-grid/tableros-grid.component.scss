@@ -27,6 +27,12 @@
     }
   }
 
+  // Ocupa la primera fila: reúne lo de los demás
+  &--general {
+    grid-column: 1 / -1;
+    border-color: var(--accent);
+  }
+
   &__enlace {
     flex: 1;
     display: flex;

@@ -4,8 +4,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, filter, map } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { CambioTarjeta, Comentario, Etiqueta, INCIDENCIAS, Prioridad, Tarjeta, UsuarioAsignado } from '../models/tablero.model';
+import { CambioTarjeta, Comentario, Etiqueta, Prioridad, SIN_INCIDENCIA, Tarjeta, UsuarioAsignado } from '../models/tablero.model';
 import { EtiquetaService } from '../../../shared/services/etiqueta.service';
+import { CatalogoIncidenciasService } from '../../../shared/services/catalogo-incidencias.service';
 import { ComentarioService, DatosComentario } from '../../../shared/services/comentario.service';
 import { ComentariosPanelComponent } from '../../../shared/components/comentarios-panel/comentarios-panel.component';
 import { PlazoComponent } from '../../../shared/components/plazo/plazo.component';
@@ -29,6 +30,7 @@ export class TarjetaDetalleComponent implements OnInit {
   private sync = inject(TableroSyncService);
   private destroyRef = inject(DestroyRef);
   private comentarioService = inject(ComentarioService);
+  private catalogoIncidencias = inject(CatalogoIncidenciasService);
 
   @ViewChild('panel', { static: true }) private panel!: ComentariosPanelComponent;
   @Input() tarjeta!: Tarjeta;
@@ -38,6 +40,8 @@ export class TarjetaDetalleComponent implements OnInit {
   @Input() mostrarValidacionCompletado = false;
   /** Solo permite ver la tarjeta y comentar. */
   @Input() soloLectura = false;
+  /** Permite asignarla y eliminarla. */
+  @Input() puedeGestionar = true;
   @Output() cerrar = new EventEmitter<void>();
   @Output() eliminar = new EventEmitter<string>();
   @Output() cambio = new EventEmitter<void>();
@@ -63,6 +67,11 @@ export class TarjetaDetalleComponent implements OnInit {
   get opcionesAsignar(): UsuarioAsignado[] {
     const actual = this.tarjeta.asignadoA;
     return actual && !this.asignables.some(a => a.id === actual.id) ? [actual, ...this.asignables] : this.asignables;
+  }
+
+  /** En el tablero general, el del taller donde está. */
+  get suTableroId(): string {
+    return this.tarjeta.tableroId ?? this.tableroId;
   }
 
   get valoresPlantilla(): ValoresPlantilla {
@@ -110,14 +119,25 @@ export class TarjetaDetalleComponent implements OnInit {
     this.completar.emit();
   }
 
-  readonly incidenciasDisponibles = INCIDENCIAS;
+  /** Las que se pueden anotar en la sección. */
+  private incidencias: string[] = [];
+
+  /** Incluye la que tiene la tarjeta aunque ya se haya eliminado de la sección. */
+  get opcionesIncidencia(): string[] {
+    return [...new Set([SIN_INCIDENCIA, this.tarjeta.incidencia || SIN_INCIDENCIA, ...this.incidencias])];
+  }
 
   ngOnInit(): void {
     if (!this.tarjeta.incidencia) {
-      this.tarjeta.incidencia = 'Sin incidencia';
+      this.tarjeta.incidencia = SIN_INCIDENCIA;
     }
     if (!this.soloLectura) {
-      this.comentarioService.obtenerMencionables(this.esCarroceria ? 'carroceria' : 'renting').subscribe({
+      const seccion = this.esCarroceria ? 'carroceria' : 'renting';
+      this.catalogoIncidencias.listar(seccion).subscribe({
+        next: incidencias => (this.incidencias = incidencias.map(i => i.descripcion)),
+        error: err => console.warn('No se han podido cargar las incidencias de la sección:', err.message)
+      });
+      this.comentarioService.obtenerMencionables(seccion, this.suTableroId).subscribe({
         next: personas => {
           this.asignables = personas.map(p => {
             const { id, nombre, iniciales, color } = datosAvatar(p);
@@ -224,7 +244,7 @@ export class TarjetaDetalleComponent implements OnInit {
   onIncidenciaCambiada(): void {
     this.cambio.emit();
     const { incidencia } = this.tarjeta;
-    this.panel.prepararAviso(incidencia && incidencia !== 'Sin incidencia' ? incidencia : '');
+    this.panel.prepararAviso(incidencia && incidencia !== SIN_INCIDENCIA ? incidencia : '');
   }
 
   /** Lo llama el panel de comentarios. */
