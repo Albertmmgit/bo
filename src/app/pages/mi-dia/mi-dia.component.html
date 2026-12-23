@@ -1,0 +1,123 @@
+<div class="mi-dia">
+  <header class="cabecera">
+    <div>
+      <h1>☀️ Hola, {{ nombre }}</h1>
+      <p>{{ hoy | date: 'dd/MM/yyyy' }} · {{ alcance === 'mio' ? 'Lo que tienes pendiente' : 'Lo pendiente de todo el equipo' }}</p>
+    </div>
+    @if (auth.puedeVerInformes()) {
+      <div class="alcance" role="group" aria-label="Qué se muestra">
+        <button type="button" [class.activo]="alcance === 'mio'" [attr.aria-pressed]="alcance === 'mio'" (click)="cambiarAlcance('mio')">Lo mío</button>
+        <button type="button" [class.activo]="alcance === 'equipo'" [attr.aria-pressed]="alcance === 'equipo'" (click)="cambiarAlcance('equipo')">Mi equipo</button>
+      </div>
+    }
+  </header>
+
+  @if (cargando) {
+    <p class="vacio">Cargando…</p>
+  } @else if (hayError) {
+    <p class="vacio">No se ha podido cargar lo pendiente. <button type="button" class="boton" (click)="cargar()">Reintentar</button></p>
+  } @else {
+    <div class="resumen">
+      <div class="dato"><span>Vencidas</span><strong [class.mal]="vencidas">{{ vencidas }}</strong></div>
+      <div class="dato"><span>Vencen en 2 días o menos</span><strong [class.aviso]="vencenPronto">{{ vencenPronto }}</strong></div>
+      <div class="dato"><span>Incidencias pendientes</span><strong>{{ grupos[0].incidencias.length }}</strong></div>
+      <div class="dato"><span>Tarjetas paradas</span><strong [class.aviso]="paradas">{{ paradas }}</strong></div>
+    </div>
+
+    <app-tareas [alcance]="alcance" (fechas)="fechasTareas = $event" />
+
+    @for (g of grupos; track g.titulo) {
+      <section>
+        <h2>{{ g.titulo }} <span class="contador">{{ g.incidencias.length }}</span></h2>
+        <ul class="lista">
+          @for (i of g.incidencias; track i.id) {
+            <li>
+              <div class="datos">
+                <strong>
+                  {{ i.incidencia }}
+                  @if (alcance === 'mio') {
+                    @if (estoyEtiquetado(i)) {
+                      <span class="etiquetado etiquetado--si">🏷️ Te han etiquetado</span>
+                    } @else {
+                      <span class="etiquetado">No estás etiquetado</span>
+                    }
+                  }
+                </strong>
+                <span>{{ i.titulo }}{{ i.descripcion ? ' · ' + i.descripcion : '' }}</span>
+                @if (i.avisoResuelta; as a) {
+                  <span class="resuelta">✅ {{ a.nombre }} indica que ya está resuelta en el DMS</span>
+                }
+                @if (i.ultimoComentario; as c) {
+                  <span class="comentario">💬 {{ c.autor }}: {{ c.texto }}</span>
+                }
+                <small>{{ i.seccion === 'garantias' ? 'Garantías' : nombreSeccion(i.seccion) + ' · ' + i.tableroNombre }}{{ motivo(i) ? ' · ' + motivo(i) : '' }}</small>
+              </div>
+              <app-plazo [fecha]="i.fechaLimite" />
+              <div class="acciones">
+                @if (puedeAbrir(i)) {
+                  <button type="button" class="boton" (click)="abrirIncidencia(i)">Abrir</button>
+                }
+                @if (!auth.puedeEditar(i.seccion)) {
+                  @if (puedeAbrir(i)) {
+                    <button type="button" class="boton boton--principal" title="Avisar a backoffice de que ya la has resuelto en el DMS" [disabled]="resolviendo.has(i.id)" (click)="avisarResuelta(i)">Ya está resuelta</button>
+                  }
+                } @else {
+                  <button type="button" class="boton boton--principal" [disabled]="resolviendo.has(i.id)" title="Registrar que ya está resuelta en el DMS" (click)="resolver(i)">Marcar resuelta</button>
+                }
+              </div>
+            </li>
+          } @empty {
+            <li class="vacio">{{ g.vacio }}</li>
+          }
+        </ul>
+      </section>
+    }
+
+    <section>
+      <h2>📋 {{ alcance === 'mio' ? 'Tarjetas asignadas a ti' : 'Tarjetas en curso' }} <span class="contador">{{ tarjetas.length }}</span></h2>
+      <ul class="lista">
+        @for (t of tarjetas; track t.id) {
+          <li>
+            <div class="datos">
+              <strong>{{ t.titulo }}</strong>
+              @if (t.descripcion) { <span>{{ t.descripcion }}</span> }
+              <small>
+                {{ nombreSeccion(t.seccion) }} · {{ t.tableroNombre }} · {{ t.columna }} · Prioridad {{ t.prioridad }}
+                @if (alcance === 'equipo') { · {{ t.asignadaA ? 'Asignada a ' + t.asignadaA.nombre : 'Sin asignar' }} }
+              </small>
+              @if (t.diasParada) { <small class="parada">⏸️ Lleva {{ t.diasParada }} días sin cambios</small> }
+            </div>
+            @if (t.fechaLimite) { <app-plazo [fecha]="t.fechaLimite" /> } @else { <small>Sin plazo</small> }
+            <div class="acciones">
+              <button type="button" class="boton" (click)="abrirTarjeta(t.seccion, t.tableroId, t.id)">Abrir</button>
+            </div>
+          </li>
+        } @empty {
+          <li class="vacio">{{ alcance === 'mio' ? 'No tienes tarjetas asignadas.' : 'No hay tarjetas en curso.' }}</li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (alcance === 'mio') {
+    <section>
+      <h2>💬 Menciones sin leer <span class="contador">{{ menciones().length }}</span></h2>
+      <ul class="lista">
+        @for (n of menciones(); track n.id) {
+          <li>
+            <div class="datos">
+              <strong>{{ n.autorNombre }} en «{{ n.tarjetaTitulo }}»</strong>
+              <span class="comentario">{{ n.texto }}</span>
+              <small>{{ n.tableroNombre }} · {{ n.fecha | date: 'dd/MM/yyyy HH:mm' }}</small>
+            </div>
+            <div class="acciones">
+              <button type="button" class="boton" (click)="notificaciones.abrir(n)">Abrir</button>
+            </div>
+          </li>
+        } @empty {
+          <li class="vacio">No tienes menciones sin leer.</li>
+        }
+      </ul>
+    </section>
+  }
+</div>

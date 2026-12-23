@@ -1,20 +1,34 @@
-<div class="archivadas-overlay" (click)="cerrar.emit()">
-  <div class="archivadas-panel" (click)="$event.stopPropagation()">
+@if (tipo) {
+  <ng-container [ngTemplateOutlet]="panel" />
+} @else {
+  <div class="archivadas-overlay" (click)="cerrar.emit()">
+    <ng-container [ngTemplateOutlet]="panel" />
+  </div>
+}
 
-    <!-- Cabecera del Panel de Archivadas -->
+<ng-template #panel>
+  <div class="archivadas-panel" [class.archivadas-panel--pestana]="tipo" (click)="$event.stopPropagation()">
+
+    <!-- Cabecera -->
     <header class="archivadas-header">
       <div class="header-info">
         <div class="title-wrap">
           <span class="icon">📦</span>
-          <h2>Tablero de Tarjetas Archivadas</h2>
+          <h2>{{ tipo ? 'Tarjetas completadas' : 'Tablero de Tarjetas Archivadas' }}</h2>
           <span class="count-badge">{{ archivadas.length }}</span>
         </div>
         <p class="subtitle">
-          Tarjetas completadas o retiradas del flujo activo. Puedes consultarlas o restaurarlas al tablero.
+          @if (tipo) {
+            Todas las tarjetas completadas del módulo. Pendientes de pago: <strong>{{ pendientesPago }}</strong>
+          } @else {
+            Tarjetas completadas o retiradas del flujo activo. Puedes consultarlas{{ puedeEditar ? ' o restaurarlas al tablero' : '' }}.
+          }
         </p>
       </div>
 
-      <button class="btn-close" (click)="cerrar.emit()" title="Cerrar">✕</button>
+      @if (!tipo) {
+        <button class="btn-close" (click)="cerrar.emit()" title="Cerrar">✕</button>
+      }
     </header>
 
     <!-- Barra de Filtros y Búsqueda -->
@@ -23,15 +37,28 @@
         <span class="search-icon">🔍</span>
         <input
           type="text"
-          placeholder="Buscar en tarjetas archivadas (título, vehículo, etiqueta)..."
+          [placeholder]="tipo ? 'Buscar por título, vehículo, factura, etiqueta…' : 'Buscar en tarjetas archivadas (título, vehículo, etiqueta)...'"
+          aria-label="Buscar tarjetas"
           [(ngModel)]="filtroTexto"
         />
         @if (filtroTexto) {
-          <button class="btn-clear" (click)="filtroTexto = ''">✕</button>
+          <button class="btn-clear" (click)="filtroTexto = ''" aria-label="Limpiar búsqueda">✕</button>
         }
       </div>
 
-      @if (tableroActual) {
+      @if (tipo) {
+        <div class="filtros-pestana">
+          <select [(ngModel)]="filtroPago" aria-label="Pago">
+            <option value="todas">Pagadas y pendientes</option>
+            <option value="pendientes">Pendientes de pago</option>
+            <option value="pagadas">Pagadas</option>
+          </select>
+          <select [(ngModel)]="filtroTablero" aria-label="Tablero">
+            <option value="">Todos los tableros</option>
+            @for (t of tablerosOrigen; track t) { <option [value]="t">{{ t }}</option> }
+          </select>
+        </div>
+      } @else if (tableroActual) {
         <label class="filter-toggle">
           <input type="checkbox" [(ngModel)]="verSoloDeEsteTablero" />
           <span>Solo de <strong>{{ tableroActual.nombre }}</strong></span>
@@ -46,11 +73,17 @@
           <tr>
             <th class="col-check">Estado</th>
             <th class="col-titulo">Tarjeta</th>
+            @if (tipo) { <th>Pago</th> }
             <th class="col-referencia">Vehículo / Detalle</th>
-            <th class="col-columna">Columna Origen</th>
+            @if (tipo) {
+              <th>Tablero</th>
+              <th>Factura</th>
+            } @else {
+              <th class="col-columna">Columna Origen</th>
+            }
             <th class="col-etiquetas">Etiquetas</th>
-            <th class="col-fecha">Fecha Archivado</th>
-            <th class="col-acciones">Acciones</th>
+            <th class="col-fecha">{{ tipo ? 'Completada' : 'Fecha Archivado' }}</th>
+            @if (puedeEditar) { <th class="col-acciones">Acciones</th> }
           </tr>
         </thead>
         <tbody>
@@ -58,7 +91,7 @@
             <tr>
               <!-- Check redondo completado / archivado -->
               <td class="col-check">
-                <span class="archived-check-icon" title="Archivada">✓</span>
+                <span class="archived-check-icon" [title]="tipo ? 'Completada' : 'Archivada'">✓</span>
               </td>
 
               <!-- Título -->
@@ -66,15 +99,39 @@
                 <span class="card-title">{{ t.titulo }}</span>
               </td>
 
+              @if (tipo) {
+                <td class="col-pago">
+                  <label class="pago" [class.pago--hecho]="t.fechaPago">
+                    <input
+                      type="checkbox"
+                      [checked]="!!t.fechaPago"
+                      [disabled]="!puedeEditar || guardandoPago.has(t.id)"
+                      [attr.aria-label]="'Pagada: ' + t.titulo"
+                      (change)="cambiarPago(t, casilla)"
+                      #casilla
+                    />
+                    {{ t.fechaPago ? 'Pagada' : 'Pendiente' }}
+                  </label>
+                  @if (t.fechaPago) {
+                    <small>{{ t.fechaPago | date: 'dd/MM/yyyy' }}{{ t.pagadaPor ? ' · ' + t.pagadaPor : '' }}</small>
+                  }
+                </td>
+              }
+
               <!-- Referencia / Subtítulo -->
               <td class="col-referencia">
                 <span class="card-ref">{{ t.descripcion || '-' }}</span>
               </td>
 
-              <!-- Columna de procedencia -->
-              <td class="col-columna">
-                <span class="col-badge">{{ t.origenColumnaNombre || 'General' }}</span>
-              </td>
+              @if (tipo) {
+                <td><span class="col-badge">{{ t.origenTableroNombre || '-' }}</span></td>
+                <td class="col-referencia">{{ t.factura || '-' }}</td>
+              } @else {
+                <!-- Columna de procedencia -->
+                <td class="col-columna">
+                  <span class="col-badge">{{ t.origenColumnaNombre || 'General' }}</span>
+                </td>
+              }
 
               <!-- Etiquetas -->
               <td class="col-etiquetas">
@@ -90,14 +147,15 @@
 
               <!-- Fecha de archivado -->
               <td class="col-fecha">
-                <span class="date-text">{{ formatearFecha(t.fechaArchivado) }}</span>
+                <span class="date-text">{{ tipo ? (t.fechaArchivado | date: 'dd/MM/yyyy') : formatearFecha(t.fechaArchivado) }}</span>
               </td>
 
               <!-- Acciones: Restaurar / Eliminar permanente -->
+              @if (puedeEditar) {
               <td class="col-acciones">
                 <div class="actions-group">
-                  @if (tableroActual) {
-                    <button class="btn-restore" (click)="restaurar(t)" title="Restaurar al tablero actual">
+                  @if (tableroDestino(t); as destino) {
+                    <button class="btn-restore" (click)="restaurar(t, destino)" [title]="'Restaurar a ' + destino.nombre">
                       ↩ Restaurar
                     </button>
                   }
@@ -106,14 +164,24 @@
                   </button>
                 </div>
               </td>
+              }
             </tr>
           } @empty {
             <tr>
-              <td colspan="7" class="empty-cell">
+              <td [attr.colspan]="tipo ? 9 : 7" class="empty-cell">
                 <div class="empty-state">
-                  <span class="empty-icon">📭</span>
-                  <h4>No hay tarjetas archivadas</h4>
-                  <p>Cuando marques el check redondo en una tarjeta, se archivará y aparecerá aquí.</p>
+                  @if (cargando) {
+                    <p>Cargando tarjetas…</p>
+                  } @else if (hayError) {
+                    <p>No se han podido cargar las tarjetas completadas.</p>
+                    <button class="btn-restore" (click)="cargar()">Reintentar</button>
+                  } @else if (tipo && hayFiltros) {
+                    <p>Ninguna tarjeta coincide con los filtros.</p>
+                  } @else {
+                    <span class="empty-icon">📭</span>
+                    <h4>{{ tipo ? 'No hay tarjetas completadas' : 'No hay tarjetas archivadas' }}</h4>
+                    <p>Cuando marques el check redondo en una tarjeta, se archivará y aparecerá aquí.</p>
+                  }
                 </div>
               </td>
             </tr>
@@ -123,4 +191,4 @@
     </div>
 
   </div>
-</div>
+</ng-template>

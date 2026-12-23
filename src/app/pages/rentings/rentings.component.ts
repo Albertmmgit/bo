@@ -1,31 +1,21 @@
-import { Component, inject, OnInit } from '@angular/core';
-import { Router } from '@angular/router';
-import { CommonModule } from '@angular/common';
+import { Component, inject } from '@angular/core';
+import { SeguimientoIncidenciasComponent } from '../../shared/components/seguimiento-incidencias/seguimiento-incidencias.component';
+import { TablerosGridComponent } from '../../shared/components/tableros-grid/tableros-grid.component';
+import { IncidenciaTarjeta } from '../../shared/services/incidencias-tarjeta.service';
+import { aplicarIncidenciaEnTablero } from '../../shared/utils/incidencia-tablero';
 import { RentingTableroService } from './services/renting-tablero.service';
-import { Tablero } from '../carroceria/models/tablero.model';
 
 @Component({
   selector: 'app-rentings',
   standalone: true,
-  imports: [CommonModule],
+  imports: [SeguimientoIncidenciasComponent, TablerosGridComponent],
   templateUrl: './rentings.component.html',
   styleUrl: './rentings.component.scss'
 })
-export class RentingsComponent implements OnInit {
-  private rentingService = inject(RentingTableroService);
-  private router = inject(Router);
+export class RentingsComponent {
+  servicio = inject(RentingTableroService);
 
-  tableros: Tablero[] = [];
-
-  ngOnInit(): void {
-    this.tableros = this.rentingService.getTableros();
-  }
-
-  getTotalTarjetas(tablero: Tablero): number {
-    return this.rentingService.getTotalTarjetas(tablero);
-  }
-
-  abrirTablero(tablero: Tablero): void {
-    this.router.navigate(['/rentings', tablero.id]);
+  onIncidenciaCambiada(inc: IncidenciaTarjeta): void {
+    aplicarIncidenciaEnTablero(this.servicio.getTableroById(inc.tableroId), inc);
   }
 }

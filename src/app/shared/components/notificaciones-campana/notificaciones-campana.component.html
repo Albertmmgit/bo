@@ -1,0 +1,48 @@
+<button
+  type="button"
+  class="campana"
+  title="Notificaciones"
+  [attr.aria-label]="'Notificaciones: ' + servicio.noLeidas() + ' sin leer'"
+  [attr.aria-expanded]="abierto"
+  (click)="alternar()"
+>
+  <span aria-hidden="true">🔔</span>
+  @if (servicio.noLeidas() > 0) {
+    <span class="campana__badge">{{ servicio.noLeidas() > 99 ? '99+' : servicio.noLeidas() }}</span>
+  }
+</button>
+
+@if (abierto) {
+  <div class="panel">
+    <div class="panel__cabecera">
+      <strong>Notificaciones</strong>
+      @if (servicio.noLeidas() > 0) {
+        <button type="button" class="panel__leer" (click)="servicio.marcarTodasLeidas()">
+          Marcar todas como leídas
+        </button>
+      }
+    </div>
+
+    <div class="panel__lista">
+      @for (n of servicio.items(); track n.id) {
+        <button type="button" class="item" [class.item--nueva]="!n.leida" (click)="abrir(n)">
+          <span class="item__avatar" [style.background]="n.autorColor">{{ n.autorIniciales }}</span>
+          <span class="item__cuerpo">
+            @if (n.tipo !== 'mencion') {
+              <span><strong>{{ n.tarjetaTitulo }}</strong></span>
+            } @else {
+              <span><strong>{{ n.autorNombre }}</strong> te ha mencionado en <strong>{{ n.tarjetaTitulo }}</strong></span>
+            }
+            <span class="item__texto">{{ n.texto }}</span>
+            <span class="item__meta">{{ n.tableroNombre }}{{ n.tipo === 'tarea' ? ' · ' + n.autorNombre : '' }} · {{ n.fecha | date: 'dd/MM/yyyy HH:mm' }}</span>
+          </span>
+          @if (!n.leida) {
+            <span class="item__punto" aria-label="Sin leer"></span>
+          }
+        </button>
+      } @empty {
+        <p class="panel__vacio">No tienes notificaciones.</p>
+      }
+    </div>
+  </div>
+}

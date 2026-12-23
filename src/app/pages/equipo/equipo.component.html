@@ -1,0 +1,102 @@
+<div class="equipo">
+  <header>
+    <h1>👥 Equipo</h1>
+    <p>Lo que lleva cada persona. Ábrela para ver el detalle o pasar su trabajo a otra, por ejemplo si está de vacaciones o de baja.</p>
+  </header>
+
+  @if (cargando) {
+    <p class="vacio">Cargando…</p>
+  } @else if (hayError) {
+    <p class="vacio">No se ha podido cargar el equipo. <button type="button" class="boton" (click)="cargar()">Reintentar</button></p>
+  } @else {
+    <ul class="personas">
+      @for (p of personas; track p.id) {
+        <li class="persona">
+          <button type="button" class="resumen" [attr.aria-expanded]="p === abierta" (click)="alternar(p)">
+            <span class="quien">
+              <strong>{{ p.nombre }}</strong>
+              <small>{{ p.detalle }}</small>
+              <span class="pista" aria-hidden="true"><span [style.width.%]="carga(p)"></span></span>
+            </span>
+            <span class="cifra"><strong>{{ p.tarjetas.length }}</strong> {{ p.tarjetas.length === 1 ? 'tarjeta' : 'tarjetas' }}</span>
+            <span class="cifra"><strong>{{ p.incidencias.length }}</strong> {{ p.incidencias.length === 1 ? 'incidencia' : 'incidencias' }}</span>
+            <span class="cifra"><strong>{{ p.tareas.length }}</strong> {{ p.tareas.length === 1 ? 'tarea' : 'tareas' }}</span>
+            <span class="cifra" [class.mal]="p.vencidas"><strong>{{ p.vencidas }}</strong> {{ p.vencidas === 1 ? 'vencida' : 'vencidas' }}</span>
+            <span class="flecha" aria-hidden="true">{{ p === abierta ? '▾' : '▸' }}</span>
+          </button>
+
+          @if (p === abierta) {
+            <div class="detalle">
+              @if (!total(p)) {
+                <p class="vacio">No tiene nada pendiente.</p>
+              }
+              @if (reasignables.length) {
+                <div class="reasignar">
+                  <label><input type="checkbox" [checked]="marcadas.size === reasignables.length" (change)="marcarTodo()" /> Marcar todo</label>
+                  <select [(ngModel)]="destino" [disabled]="!marcadas.size || reasignando" aria-label="Pasar lo marcado a">
+                    <option value="">{{ !marcadas.size ? 'Marca lo que quieras pasar' : destinos.length ? 'Pasar a…' : 'Nadie puede llevar todo lo marcado' }}</option>
+                    @for (d of destinos; track d.id) { <option [value]="d.id">{{ d.nombre }}</option> }
+                  </select>
+                  <button type="button" class="boton boton--principal" [disabled]="!destino || reasignando" (click)="reasignar()">
+                    {{ reasignando ? 'Pasando…' : 'Pasar ' + (marcadas.size || '') }}
+                  </button>
+                </div>
+              }
+
+              @if (p.tarjetas.length) {
+                <h2>📋 Tarjetas</h2>
+                <ul class="asuntos">
+                  @for (t of p.tarjetas; track t.id) {
+                    <li>
+                      <input type="checkbox" [attr.aria-label]="'Marcar ' + t.titulo" [checked]="marcadas.has(t.id)" (change)="marcar(t.id)" />
+                      <span class="datos">
+                        <strong>{{ t.titulo }}</strong>
+                        <small>{{ t.descripcion ? t.descripcion + ' · ' : '' }}{{ t.tableroNombre }} · {{ t.columna }}{{ t.diasParada ? ' · ' + t.diasParada + ' días sin cambios' : '' }}</small>
+                      </span>
+                      @if (t.fechaLimite) { <app-plazo [fecha]="t.fechaLimite" /> }
+                      <button type="button" class="boton" (click)="abrirTarjeta(t)">Abrir</button>
+                    </li>
+                  }
+                </ul>
+              }
+
+              @if (p.tareas.length) {
+                <h2>📌 Tareas</h2>
+                <ul class="asuntos">
+                  @for (t of p.tareas; track t.id) {
+                    <li>
+                      <input type="checkbox" [attr.aria-label]="'Marcar ' + t.titulo" [disabled]="!t.editable" [title]="t.editable ? '' : 'Solo puede cambiarla quien la creó'" [checked]="marcadas.has(t.id)" (change)="marcar(t.id)" />
+                      <span class="datos">
+                        <strong>{{ t.titulo }}</strong>
+                        <small>La puso {{ t.creadaPorNombre }}{{ t.hora ? ' · a las ' + t.hora : '' }}</small>
+                      </span>
+                      <app-plazo [fecha]="t.fecha" />
+                    </li>
+                  }
+                </ul>
+              }
+
+              @if (p.incidencias.length) {
+                <h2>⚠️ Incidencias</h2>
+                <p class="nota">Van con su tarjeta o con quien esté etiquetado: para pasarla, ábrela y etiqueta a otra persona en un comentario.</p>
+                <ul class="asuntos">
+                  @for (i of p.incidencias; track i.id) {
+                    <li>
+                      <span class="datos">
+                        <strong>{{ i.incidencia }}</strong>
+                        <small>{{ i.titulo }}{{ i.descripcion ? ' · ' + i.descripcion : '' }} · {{ i.tableroNombre }}</small>
+                      </span>
+                      <app-plazo [fecha]="i.fechaLimite" />
+                      @if (puedeAbrir(i)) { <button type="button" class="boton" (click)="abrirIncidencia(i)">Abrir</button> }
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+    <p class="nota">Los recordatorios que cada uno se pone a sí mismo son privados y no aparecen aquí.</p>
+  }
+</div>

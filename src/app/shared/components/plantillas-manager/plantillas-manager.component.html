@@ -1,0 +1,52 @@
+<div class="fondo" (click)="$event.stopPropagation()">
+  <section class="ventana" role="dialog" aria-modal="true" aria-labelledby="titulo-plantillas">
+    <header>
+      <h3 id="titulo-plantillas">📝 Plantillas de mensajes</h3>
+      <button type="button" class="cerrar" aria-label="Cerrar" (click)="cerrar.emit()">✕</button>
+    </header>
+
+    <div class="cuerpo">
+      <ul>
+        @for (p of plantillas; track p.id) {
+          <li>
+            <div class="datos">
+              <strong>{{ p.titulo }} <small>{{ p.seccion ? nombreSeccion : 'Todas las secciones' }}</small></strong>
+              <span>{{ p.texto }}</span>
+            </div>
+            @if (puedeCambiar(p)) {
+              <div class="botones">
+                <button type="button" class="boton" (click)="editar(p)">Editar</button>
+                <button type="button" class="boton eliminar" (click)="eliminar(p)">Eliminar</button>
+              </div>
+            }
+          </li>
+        } @empty {
+          <li class="nota">Todavía no hay plantillas.</li>
+        }
+      </ul>
+
+      <form (ngSubmit)="guardar()">
+        <h4>{{ editandoId ? 'Editar plantilla' : 'Nueva plantilla' }}</h4>
+        <input type="text" name="titulo" maxlength="80" placeholder="Nombre. Ej. Reclamar autorización" aria-label="Nombre" [(ngModel)]="form.titulo" />
+        <textarea #caja name="texto" rows="3" maxlength="1000" placeholder="Ej. Falta la autorización de {{ '{' }}matricula{{ '}' }}." aria-label="Texto" [(ngModel)]="form.texto"></textarea>
+        <div class="insertar">
+          <span>Añadir dato:</span>
+          @for (d of datosDisponibles; track d.clave) {
+            <button type="button" (click)="insertar(d.clave, caja)">{{ d.nombre }}</button>
+          }
+        </div>
+        @if (puedeComunes) {
+          <select name="seccion" aria-label="Para quién" [(ngModel)]="form.seccion">
+            <option [ngValue]="seccion">Solo para {{ nombreSeccion }}</option>
+            <option [ngValue]="null">Para todas las secciones</option>
+          </select>
+        }
+        @if (error) { <p class="error" role="alert">{{ error }}</p> }
+        <div class="botones botones--fin">
+          @if (editandoId) { <button type="button" class="boton" (click)="limpiar()">Cancelar</button> }
+          <button type="submit" class="boton principal" [disabled]="ocupado || !form.titulo.trim() || !form.texto.trim()">{{ editandoId ? 'Guardar' : 'Crear plantilla' }}</button>
+        </div>
+      </form>
+    </div>
+  </section>
+</div>

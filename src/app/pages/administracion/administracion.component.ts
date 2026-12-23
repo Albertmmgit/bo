@@ -1,81 +1,59 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { ROLES, RolUsuario, SECCIONES, Seccion } from '../../core/models/roles';
+import { NotificacionService } from '../../shared/services/notificacion.service';
+import { mensajeDeError } from '../../shared/utils/errores';
+import { InformesDiariosComponent } from './informes-diarios/informes-diarios.component';
+import { UsuariosService, Usuario } from './services/usuarios.service';
 
-export interface Usuario {
-  id: string;
-  nombre: string;
-  email: string;
-  rol: 'Administrador' | 'Gestor de Taller' | 'Mecánico' | 'Atención Cliente';
-  estado: 'Activo' | 'Inactivo';
-  avatarColor: string;
-  ultimoAcceso: string;
-}
+export type { Usuario };
 
 @Component({
   selector: 'app-administracion',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, InformesDiariosComponent],
   templateUrl: './administracion.component.html',
   styleUrl: './administracion.component.scss'
 })
-export class AdministracionComponent {
+export class AdministracionComponent implements OnInit {
+  private usuariosService = inject(UsuariosService);
+  private notificacionService = inject(NotificacionService);
+
+  pestana: 'usuarios' | 'informes' = 'usuarios';
+
   filtroTexto: string = '';
   filtroRol: string = 'Todos';
 
-  usuarios: Usuario[] = [
-    {
-      id: 'usr-1',
-      nombre: 'Alberto Martínez',
-      email: 'alberto@concesionario.com',
-      rol: 'Administrador',
-      estado: 'Activo',
-      avatarColor: '#1a73e8',
-      ultimoAcceso: 'Hoy, 20:45'
-    },
-    {
-      id: 'usr-2',
-      nombre: 'Carlos Ruiz',
-      email: 'carlos.ruiz@taller.com',
-      rol: 'Gestor de Taller',
-      estado: 'Activo',
-      avatarColor: '#8e44ad',
-      ultimoAcceso: 'Hoy, 18:30'
-    },
-    {
-      id: 'usr-3',
-      nombre: 'María López',
-      email: 'maria.lopez@taller.com',
-      rol: 'Mecánico',
-      estado: 'Activo',
-      avatarColor: '#27ae60',
-      ultimoAcceso: 'Ayer, 16:15'
-    },
-    {
-      id: 'usr-4',
-      nombre: 'José Fernández',
-      email: 'jose.fernandez@taller.com',
-      rol: 'Mecánico',
-      estado: 'Inactivo',
-      avatarColor: '#e67e22',
-      ultimoAcceso: '12/10/2026'
-    },
-    {
-      id: 'usr-5',
-      nombre: 'Laura Gómez',
-      email: 'laura.gomez@renting.com',
-      rol: 'Atención Cliente',
-      estado: 'Activo',
-      avatarColor: '#e91e63',
-      ultimoAcceso: 'Hoy, 19:10'
-    }
-  ];
+  usuarios: Usuario[] = [];
+  errorCarga = false;
 
-  roles: string[] = ['Todos', 'Administrador', 'Gestor de Taller', 'Mecánico', 'Atención Cliente'];
+  readonly rolesUsuario = ROLES;
+  readonly roles: string[] = ['Todos', ...ROLES];
+  readonly secciones = SECCIONES;
+  readonly ayudaRol: Record<RolUsuario, string> = {
+    'Administrador general': 'Acceso a todo. Es el único que crea, modifica o elimina tableros y gestiona usuarios.',
+    'Administrador de sección': 'Modifica las columnas y tarjetas de los tableros de su sección.',
+    'Usuario de sección': 'Ve los tableros de su sección y responde comentarios. No puede cambiar nada más.'
+  };
 
   modalAbierto: boolean = false;
   usuarioEdicion: Partial<Usuario> = {};
   modoEdicion: boolean = false;
+  guardando = false;
+  error = '';
+
+  ngOnInit(): void {
+    this.usuariosService.obtenerUsuarios().subscribe({
+      next: usuarios => (this.usuarios = usuarios),
+      error: () => (this.errorCarga = true)
+    });
+  }
+
+  nombreSeccion(id: Seccion): string {
+    return SECCIONES.find(s => s.id === id)?.nombre ?? '';
+  }
 
   get usuariosFiltrados(): Usuario[] {
     return this.usuarios.filter(u => {
@@ -86,55 +64,69 @@ export class AdministracionComponent {
     });
   }
 
+  get puedeGuardar(): boolean {
+    const { nombre, email, rol, seccion } = this.usuarioEdicion;
+    return !this.guardando && !!nombre?.trim() && !!email?.trim() && (rol === 'Administrador general' || !!seccion);
+  }
+
   abrirCrearUsuario(): void {
-    this.modoEdicion = false;
-    this.usuarioEdicion = {
-      nombre: '',
-      email: '',
-      rol: 'Mecánico',
-      estado: 'Activo',
-      avatarColor: '#1a73e8'
-    };
-    this.modalAbierto = true;
+    this.abrirModal(false, { nombre: '', email: '', rol: 'Usuario de sección', seccion: null, estado: 'Activo' });
   }
 
   editarUsuario(usuario: Usuario): void {
-    this.modoEdicion = true;
-    this.usuarioEdicion = { ...usuario };
+    this.abrirModal(true, { ...usuario });
+  }
+
+  private abrirModal(modoEdicion: boolean, usuario: Partial<Usuario>): void {
+    this.modoEdicion = modoEdicion;
+    this.usuarioEdicion = usuario;
+    this.error = '';
     this.modalAbierto = true;
   }
 
   guardarUsuario(): void {
-    if (!this.usuarioEdicion.nombre || !this.usuarioEdicion.email) return;
+    if (!this.puedeGuardar) return;
+    const { id, nombre, email, rol, seccion, estado } = this.usuarioEdicion;
+    const datos = { nombre, email, rol, seccion, estado };
 
-    if (this.modoEdicion && this.usuarioEdicion.id) {
-      const idx = this.usuarios.findIndex(u => u.id === this.usuarioEdicion.id);
-      if (idx !== -1) {
-        this.usuarios[idx] = { ...this.usuarios[idx], ...this.usuarioEdicion } as Usuario;
+    this.guardando = true;
+    this.error = '';
+    (id ? this.usuariosService.actualizarUsuario(id, datos) : this.usuariosService.crearUsuario(datos)).subscribe({
+      next: guardado => {
+        this.guardando = false;
+        this.modalAbierto = false;
+        if (id) this.sustituir(guardado);
+        else this.usuarios = [guardado, ...this.usuarios];
+      },
+      error: err => {
+        this.guardando = false;
+        this.error = this.mensajeDe(err);
       }
-    } else {
-      const colores = ['#1a73e8', '#8e44ad', '#27ae60', '#e67e22', '#e91e63', '#16a085'];
-      const nuevo: Usuario = {
-        id: `usr-${Date.now()}`,
-        nombre: this.usuarioEdicion.nombre!,
-        email: this.usuarioEdicion.email!,
-        rol: this.usuarioEdicion.rol as any || 'Mecánico',
-        estado: this.usuarioEdicion.estado as any || 'Activo',
-        avatarColor: colores[Math.floor(Math.random() * colores.length)],
-        ultimoAcceso: 'Nunca'
-      };
-      this.usuarios.unshift(nuevo);
-    }
-    this.modalAbierto = false;
+    });
   }
 
   toggleEstado(usuario: Usuario): void {
-    usuario.estado = usuario.estado === 'Activo' ? 'Inactivo' : 'Activo';
+    const estado = usuario.estado === 'Activo' ? 'Inactivo' : 'Activo';
+    this.usuariosService.actualizarUsuario(usuario.id, { estado }).subscribe({
+      next: guardado => this.sustituir(guardado),
+      error: err => this.notificacionService.mostrarAviso({ texto: this.mensajeDe(err) })
+    });
   }
 
-  eliminarUsuario(id: string): void {
-    if (confirm('¿Estás seguro de eliminar este usuario?')) {
-      this.usuarios = this.usuarios.filter(u => u.id !== id);
+  eliminarUsuario({ id, nombre }: Usuario): void {
+    if (confirm(`¿Estás seguro de eliminar a ${nombre}?`)) {
+      this.usuariosService.eliminarUsuario(id).subscribe({
+        next: () => (this.usuarios = this.usuarios.filter(u => u.id !== id)),
+        error: err => this.notificacionService.mostrarAviso({ texto: this.mensajeDe(err) })
+      });
     }
+  }
+
+  private sustituir(usuario: Usuario): void {
+    this.usuarios = this.usuarios.map(u => (u.id === usuario.id ? usuario : u));
+  }
+
+  private mensajeDe(err: HttpErrorResponse): string {
+    return mensajeDeError(err, 'No se han podido guardar los cambios.');
   }
 }

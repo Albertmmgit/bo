@@ -16,6 +16,10 @@ export class EtiquetasManagerComponent {
 
   @Output() cerrar = new EventEmitter<void>();
 
+  constructor() {
+    this.etiquetaService.recargar();
+  }
+
   paletaColores: string[] = [
     '#e74c3c', '#e67e22', '#f39c12', '#27ae60', '#16a085',
     '#3498db', '#2980b9', '#8e44ad', '#2c3e50', '#e91e63',
@@ -52,7 +56,7 @@ export class EtiquetasManagerComponent {
 
   guardarEdicion(): void {
     if (this.etiquetaEnEdicion && this.editTexto.trim()) {
-      this.etiquetaService.actualizarEtiqueta(this.etiquetaEnEdicion.id, this.editTexto, this.editColor);
+      this.etiquetaService.actualizarEtiqueta(this.etiquetaEnEdicion, this.editTexto, this.editColor);
       this.cancelarEdicion();
     }
   }
@@ -63,10 +67,9 @@ export class EtiquetasManagerComponent {
     this.editColor = '';
   }
 
-  eliminar(id: string): void {
-    this.etiquetaService.eliminarEtiqueta(id);
-    if (this.etiquetaEnEdicion?.id === id) {
-      this.cancelarEdicion();
+  eliminar(etq: Etiqueta): void {
+    if (confirm(`¿Eliminar la etiqueta "${etq.texto}"? Se quitará también de todas las tarjetas que la tengan.`)) {
+      this.etiquetaService.eliminarEtiqueta(etq);
     }
   }
 }

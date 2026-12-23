@@ -7,10 +7,13 @@
         @for (etiqueta of tarjeta.etiquetas; track etiqueta.id) {
           <span class="etiqueta-chip" [style.background]="etiqueta.color">
             {{ etiqueta.texto }}
-            <button class="btn-remove-etq" (click)="removerEtiqueta(etiqueta.id, $event)">✕</button>
+            @if (!soloLectura) {
+              <button class="btn-remove-etq" (click)="removerEtiqueta(etiqueta, $event)">✕</button>
+            }
           </span>
         }
 
+        @if (!soloLectura) {
         <!-- Botón para añadir/asignar etiquetas a la tarjeta -->
         <div class="etq-dropdown-wrap">
           <button class="btn-add-etq" (click)="selectorEtiquetasAbierto = !selectorEtiquetasAbierto">
@@ -38,11 +41,14 @@
             </div>
           }
         </div>
+        }
       </div>
       <div class="topbar-actions">
-        <button class="btn-delete-card" (click)="eliminarTarjeta()" title="Eliminar tarjeta">
-          🗑️ Eliminar
-        </button>
+        @if (!soloLectura) {
+          <button class="btn-delete-card" (click)="eliminarTarjeta()" title="Eliminar tarjeta">
+            🗑️ Eliminar
+          </button>
+        }
         <button class="btn-cerrar" (click)="cerrar.emit()" title="Cerrar (Esc)">✕</button>
       </div>
     </div>
@@ -53,7 +59,41 @@
       <!-- ══════════ PANEL PRINCIPAL (izquierda) ══════════ -->
       <div class="panel-principal">
 
-        <h2 class="tarjeta-titulo">{{ tarjeta.titulo }}</h2>
+        @if (borrador) {
+          <form class="datos-editor" (ngSubmit)="guardarDatos()">
+            <label>
+              <span>Título *</span>
+              <input type="text" name="titulo" maxlength="255" [(ngModel)]="borrador.titulo" />
+            </label>
+            <label>
+              <span>Descripción corta (vehículo, matrícula, cliente…)</span>
+              <input type="text" name="descripcion" [(ngModel)]="borrador.descripcion" />
+            </label>
+            <label>
+              <span>Prioridad</span>
+              <select name="prioridad" [(ngModel)]="borrador.prioridad">
+                <option value="alta">↑ Alta</option>
+                <option value="media">→ Media</option>
+                <option value="baja">↓ Baja</option>
+              </select>
+            </label>
+            <label>
+              <span>Fecha límite</span>
+              <input type="date" name="fechaLimite" [(ngModel)]="borrador.fechaLimite" />
+            </label>
+            <div class="datos-editor__acciones">
+              <button type="button" class="btn btn-secondary btn-sm" (click)="borrador = null">Cancelar</button>
+              <button type="submit" class="btn btn-primary btn-sm" [disabled]="!borrador.titulo.trim()">Guardar</button>
+            </div>
+          </form>
+        } @else {
+          <div class="tarjeta-cabecera">
+            <h2 class="tarjeta-titulo">{{ tarjeta.titulo }}</h2>
+            @if (!soloLectura) {
+              <button type="button" class="btn-editar-datos" title="Editar título, descripción corta, prioridad y fecha límite" (click)="editarDatos()">✏️ Editar</button>
+            }
+          </div>
+        }
 
         <!-- Meta: referencia, prioridad, fecha, incidencia -->
         <div class="tarjeta-meta">
@@ -72,13 +112,52 @@
             <span class="meta-text">Creada el {{ formatearFecha(tarjeta.fechaCreacion) }}</span>
           </div>
 
+          @if (tarjeta.fechaLimite) {
+            <div class="meta-item">
+              <span class="meta-icon">🎯</span>
+              <span class="meta-label">Fecha límite:</span>
+              <app-plazo [fecha]="tarjeta.fechaLimite" />
+            </div>
+          }
+
+          <!-- Usuario asignado -->
+          <div class="meta-item meta-asignado">
+            <span class="meta-icon">👤</span>
+            <span class="meta-label">Asignada a:</span>
+            @if (soloLectura && tarjeta.asignadoA) {
+              <span class="asignado-pill">
+                <span class="asignado-avatar" [style.background]="tarjeta.asignadoA.colorAvatar">
+                  {{ tarjeta.asignadoA.iniciales }}
+                </span>
+                <span class="asignado-nombre">{{ tarjeta.asignadoA.nombre }}</span>
+              </span>
+            } @else if (soloLectura) {
+              <span class="meta-text">Sin asignar</span>
+            }
+            @if (!soloLectura) {
+              <select
+                class="asignado-select"
+                aria-label="Asignar la tarjeta a"
+                [ngModel]="tarjeta.asignadoA?.id ?? ''"
+                (ngModelChange)="asignar($event)"
+              >
+                <option value="">Sin asignar</option>
+                @for (a of opcionesAsignar; track a.id) {
+                  <option [value]="a.id">{{ a.nombre }}</option>
+                }
+              </select>
+            }
+          </div>
+
           <!-- Selector de Incidencia -->
           <div class="meta-item meta-incidencia">
             <span class="meta-icon">⚠️</span>
             <span class="meta-label">Incidencia:</span>
             <select
               [(ngModel)]="tarjeta.incidencia"
+              (ngModelChange)="onIncidenciaCambiada()"
               class="incidencia-select"
+              [disabled]="soloLectura"
               [class.has-issue]="tarjeta.incidencia && tarjeta.incidencia !== 'Sin incidencia'"
             >
               @for (inc of incidenciasDisponibles; track inc) {
@@ -88,6 +167,61 @@
           </div>
         </div>
 
+        @if (esCarroceria) {
+          <div class="carroceria-tramitacion-box" [class.has-validation-error]="mostrarValidacionCompletado && !puedeCompletarse">
+            <div class="tramitacion-header">
+              <span class="tramitacion-title">🧾 Datos de cierre (Carrocería)</span>
+              <span class="tramitacion-req-badge" [class.is-ready]="puedeCompletarse">
+                {{ puedeCompletarse ? '✓ Listo para completar' : 'Obligatorio para completar' }}
+              </span>
+            </div>
+
+            <div class="tramitacion-fields">
+              <div class="tramitacion-field">
+                <label>Factura <span class="req-star">*</span></label>
+                <input
+                  type="text"
+                  [(ngModel)]="tarjeta.factura"
+                  (change)="cambio.emit()"
+                  [readonly]="soloLectura"
+                  placeholder="Ej. FAC-2026-001"
+                  [class.input-invalid]="mostrarValidacionCompletado && faltaFactura"
+                />
+                @if (mostrarValidacionCompletado && faltaFactura) {
+                  <span class="field-error-msg">El campo Factura es obligatorio</span>
+                }
+              </div>
+
+              <div class="tramitacion-field">
+                <label>Método de tramitación <span class="req-star">*</span></label>
+                <input
+                  type="text"
+                  [(ngModel)]="tarjeta.metodoTramitacion"
+                  (change)="cambio.emit()"
+                  [readonly]="soloLectura"
+                  placeholder="Ej. Peritación / Directo / Compañía..."
+                  [class.input-invalid]="mostrarValidacionCompletado && faltaMetodoTramitacion"
+                />
+                @if (mostrarValidacionCompletado && faltaMetodoTramitacion) {
+                  <span class="field-error-msg">El Método de tramitación es obligatorio</span>
+                }
+              </div>
+            </div>
+
+            @if (!soloLectura) {
+            <div class="tramitacion-actions">
+              <button
+                type="button"
+                class="btn-completar-card"
+                (click)="intentarCompletar()"
+              >
+                ✓ Marcar como completada
+              </button>
+            </div>
+            }
+          </div>
+        }
+
         <div class="divider"></div>
 
         <!-- Descripción detallada editable -->
@@ -96,7 +230,7 @@
             <h4 class="seccion__titulo">
               <span>📄</span> Descripción
             </h4>
-            @if (!editandoDescripcion) {
+            @if (!editandoDescripcion && !soloLectura) {
               <button class="btn-edit-desc" (click)="activarEdicionDescripcion()">
                 ✏️ Editar
               </button>
@@ -122,85 +256,47 @@
             </div>
           } @else {
             @if (tarjeta.descripcionDetalle) {
-              <div class="descripcion-texto" (click)="activarEdicionDescripcion()" title="Haz clic para editar">
+              <div class="descripcion-texto" (click)="activarEdicionDescripcion()" [title]="soloLectura ? '' : 'Haz clic para editar'">
                 @for (parrafo of tarjeta.descripcionDetalle.split('\n\n'); track $index) {
                   <p>{{ parrafo }}</p>
                 }
               </div>
             } @else {
-              <p class="sin-contenido" (click)="activarEdicionDescripcion()" style="cursor: pointer;">
-                Sin descripción detallada. <em>Haz clic aquí para añadir una...</em>
+              <p class="sin-contenido" (click)="activarEdicionDescripcion()" [style.cursor]="soloLectura ? null : 'pointer'">
+                Sin descripción detallada. @if (!soloLectura) { <em>Haz clic aquí para añadir una...</em> }
               </p>
             }
           }
         </section>
 
+        <section class="seccion historial">
+          <button type="button" class="historial__boton" [attr.aria-expanded]="historialAbierto" (click)="alternarHistorial()">
+            🕘 Historial {{ historialAbierto ? '▴' : '▾' }}
+          </button>
+          @if (historialAbierto) {
+            <ul>
+              @for (c of historial; track c.id) {
+                <li>
+                  <span>{{ c.automatico ? '⚡ ' : '' }}{{ c.texto }}</span>
+                  <small>{{ c.autor }}{{ c.autor ? ' · ' : '' }}{{ formatearFecha(c.fecha) }}</small>
+                </li>
+              } @empty {
+                <li>{{ historial ? 'Sin movimientos registrados.' : 'No se ha podido cargar el historial.' }}</li>
+              }
+            </ul>
+          }
+        </section>
+
       </div>
 
-      <!-- ══════════ PANEL COMENTARIOS (derecha) ══════════ -->
-      <div class="panel-comentarios">
-        <h4 class="comentarios-titulo">
-          💬 Comentarios
-          @if (tarjeta.comentarios.length > 0) {
-            <span class="badge">{{ tarjeta.comentarios.length }}</span>
-          }
-        </h4>
-
-        <!-- Lista de comentarios -->
-        <div class="comentarios-lista">
-          @if (tarjeta.comentarios.length === 0) {
-            <div class="sin-comentarios">
-              <span>🗨️</span>
-              <p>Sin comentarios todavía.<br>¡Sé el primero!</p>
-            </div>
-          }
-
-          @for (comentario of tarjeta.comentarios; track comentario.id) {
-            <div class="comentario">
-              <div class="comentario__avatar" [style.background]="comentario.colorAvatar">
-                {{ comentario.iniciales }}
-              </div>
-              <div class="comentario__body">
-                <div class="comentario__header">
-                  <strong class="comentario__autor">{{ comentario.autor }}</strong>
-                  <span class="comentario__fecha" [title]="formatearFecha(comentario.fecha)">
-                    {{ formatearFechaRelativa(comentario.fecha) }}
-                  </span>
-                </div>
-                <p class="comentario__texto">{{ comentario.texto }}</p>
-              </div>
-            </div>
-          }
-        </div>
-
-        <!-- Nuevo comentario -->
-        <div class="nuevo-comentario">
-          <div class="nc__avatar" [style.background]="currentUser.color">
-            {{ currentUser.iniciales }}
-          </div>
-          <div class="nc__cuerpo">
-            <textarea
-              class="nc__textarea"
-              [(ngModel)]="nuevoComentario"
-              (keydown)="onTextareaKeydown($event)"
-              placeholder="Escribe un comentario..."
-              rows="3"
-            ></textarea>
-            <div class="nc__footer">
-              <span class="nc__hint">⌘ + Enter para enviar</span>
-              <button
-                class="nc__btn"
-                (click)="enviarComentario()"
-                [disabled]="!nuevoComentario.trim()"
-                [style.background]="tableroColor"
-              >
-                Enviar
-              </button>
-            </div>
-          </div>
-        </div>
-
-      </div>
+      <app-comentarios-panel
+        #panel
+        [seccion]="esCarroceria ? 'carroceria' : 'renting'"
+        [comentarios]="tarjeta.comentarios"
+        [color]="tableroColor"
+        [guardar]="guardarComentario"
+        [valoresPlantilla]="valoresPlantilla"
+      />
     </div>
   </div>
 </div>

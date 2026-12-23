@@ -6,16 +6,27 @@
       <button class="btn-icon" (click)="toggleSidebar()" title="Alternar menú">
         <span class="hamburger">☰</span>
       </button>
-      <span class="topbar__brand">BO</span>
+      <span class="topbar__brand">AutoGestion</span>
     </div>
 
     <div class="topbar__right">
+      <app-notificaciones-campana />
       <div class="user-info">
-        <span class="user-avatar">{{ userName.charAt(0) }}</span>
-        <span class="user-name">{{ userName }}</span>
+        <span class="user-avatar" [style.background-color]="userAvatarColor">
+          {{ userName.charAt(0) }}
+        </span>
+        <div class="user-details">
+          <span class="user-name">{{ userName }}</span>
+          <span class="user-role">{{ userRole }}</span>
+        </div>
       </div>
-      <button class="btn-icon" (click)="openSettings()" title="Configuración">
-        <span class="settings-icon">⚙️</span>
+      @if (authService.esAdminGeneral()) {
+        <button class="btn-icon" (click)="openSettings()" title="Configuración / Administración">
+          <span class="settings-icon">⚙️</span>
+        </button>
+      }
+      <button class="btn-icon btn-logout" (click)="logout()" title="Cerrar Sesión">
+        <span class="logout-icon">🚪</span>
       </button>
     </div>
   </header>
@@ -24,7 +35,7 @@
   <aside class="sidebar">
     <nav class="sidebar__nav">
       <ul>
-        @for (item of menuItems; track item.route) {
+        @for (item of menuItems(); track item.route) {
           <li>
             <a
               [routerLink]="item.route"
@@ -45,5 +56,7 @@
   <main class="main-content">
     <router-outlet />
   </main>
+
+  <app-notificacion-aviso />
 
 </div>

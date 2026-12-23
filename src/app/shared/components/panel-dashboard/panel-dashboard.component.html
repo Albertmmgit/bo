@@ -1,0 +1,94 @@
+<section class="kpis" aria-label="Indicadores">
+  @for (k of datos.kpis; track k.titulo) {
+    <div class="tarjeta kpi">
+      <span class="kpi__titulo">{{ k.titulo }}</span>
+      <strong class="kpi__valor" [attr.data-tono]="k.tono">{{ k.valor }}</strong>
+      <span class="kpi__detalle">{{ k.detalle }}</span>
+    </div>
+  }
+</section>
+
+<div class="paneles">
+  @for (p of datos.paneles; track p.titulo) {
+    <section class="tarjeta">
+      <h2>{{ p.titulo }}</h2>
+      <p class="subtitulo">{{ p.subtitulo }}</p>
+
+      @if (!p.items.length) {
+        <p class="vacio">Sin datos en el período seleccionado.</p>
+      } @else if (p.tipo === 'meses') {
+        <ul class="meses">
+          @for (b of p.items; track b.etiqueta) {
+            <li [title]="b.etiqueta + ': ' + b.valor">
+              <span class="meses__valor">{{ b.valor }}</span>
+              <span class="meses__zona"><span class="meses__barra" [style.height.%]="b.pct"></span></span>
+              <span class="meses__etiqueta">{{ b.etiqueta }}</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <ul class="barras">
+          @for (b of p.items; track b.etiqueta) {
+            <li [title]="b.etiqueta + ': ' + b.valor">
+              <span class="barras__etiqueta">{{ b.etiqueta }}</span>
+              <span class="barras__valor">{{ b.valor }}</span>
+              <span class="barras__pista"><span class="barras__relleno" [attr.data-tono]="b.tono" [style.width.%]="b.pct"></span></span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</div>
+
+@if (filas; as lista) {
+  <section class="tarjeta">
+    <div class="cabecera-tabla">
+      <div>
+        <h2>{{ datos.tabla.titulo }}</h2>
+        <p class="subtitulo">{{ datos.tabla.subtitulo }}</p>
+      </div>
+      <input type="search" [(ngModel)]="texto" placeholder="Buscar en la tabla…" aria-label="Buscar en la tabla" />
+    </div>
+
+    <div class="tabla">
+      <table>
+        <thead>
+          <tr>
+            @for (c of datos.tabla.columnas; track c.titulo) {
+              <th [class.numero]="c.numero">{{ c.titulo }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (f of visibles(lista); track f.id) {
+            <tr>
+              @for (c of f.celdas; track $index) {
+                <td [class.numero]="datos.tabla.columnas[$index].numero">
+                  @if (c.enlace; as e) {
+                    <a [routerLink]="e.ruta" [queryParams]="e.params">{{ c.texto }}</a>
+                  } @else if (c.tono) {
+                    <span class="estado" [attr.data-tono]="c.tono">{{ c.texto }}</span>
+                  } @else {
+                    {{ c.texto }}
+                  }
+                  @if (c.sub) { <small>{{ c.sub }}</small> }
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td class="vacio" [attr.colspan]="datos.tabla.columnas.length">
+                {{ texto ? 'Nada coincide con la búsqueda.' : datos.tabla.vacio }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (visibles(lista).length < lista.length) {
+      <button type="button" class="ver-todas" (click)="verTodas = true">Ver las {{ lista.length }} filas</button>
+    }
+  </section>
+}

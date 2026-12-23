@@ -2,7 +2,7 @@
   <div class="tablero-view">
 
     <!-- CABECERA -->
-    <div class="tablero-header" [style.background]="'linear-gradient(135deg, ' + tablero.color + ' 0%, ' + tablero.colorDark + ' 100%)'">
+    <div class="tablero-header">
       <div class="header-left">
         <button class="btn-back" (click)="volver()">← Volver</button>
         <div class="tablero-header__info">
@@ -28,9 +28,11 @@
           }
         </div>
 
+        @if (puedeGestionarEtiquetas) {
         <button class="btn-manage-etq" (click)="gestorEtiquetasAbierto = true">
           <span>🏷️</span> Gestionar Etiquetas
         </button>
+        }
 
         <button class="btn-archived" (click)="modalArchivadasAbierto = true">
           <span>📦</span> Archivadas
@@ -39,26 +41,40 @@
           }
         </button>
 
+        @if (puedeEditar) {
+        <button class="btn-manage-etq" (click)="automatizacionesAbierto = true">
+          <span>⚡</span> Automatizaciones
+        </button>
         <button class="btn-add-col" (click)="abrirModalCrearColumna()">
           <span>+</span> Nueva Columna
         </button>
+        }
       </div>
     </div>
 
+    <app-filtros-tablero [tablero]="tablero" (cambio)="cumpleFiltros = $event" />
+
     <!-- COLUMNAS -->
     <div class="tablero-body">
-      <div class="columnas-wrapper" cdkDropListGroup>
+      <div
+        class="columnas-wrapper"
+        cdkDropListGroup
+        cdkDropList
+        cdkDropListOrientation="horizontal"
+        (cdkDropListDropped)="moverColumna($event.previousIndex, $event.currentIndex)"
+      >
 
         @for (columna of tablero.columnas; track columna.id) {
-          <div class="columna">
+          <div class="columna" cdkDrag cdkDragLockAxis="x" [cdkDragDisabled]="!puedeEditar">
 
             <div class="columna__header" [style.border-top-color]="columna.color">
-              <div class="header-title-wrap">
+              <div class="header-title-wrap" cdkDragHandle [class.arrastrable]="puedeEditar" [title]="puedeEditar ? 'Arrastra para cambiar el orden' : ''">
                 <span class="columna__nombre">{{ columna.nombre }}</span>
                 <span class="columna__count" [style.background]="columna.color">
                   {{ getTarjetasFiltradas(columna).length }}
                 </span>
               </div>
+              @if (puedeEditar) {
               <div class="columna__actions">
                 <button
                   class="btn-col-action btn-add-card"
@@ -68,6 +84,13 @@
                   +
                 </button>
                 <button
+                  class="btn-col-action btn-edit-col"
+                  (click)="abrirModalEditarColumna(columna)"
+                  title="Editar columna"
+                >
+                  ✏️
+                </button>
+                <button
                   class="btn-col-action btn-delete-col"
                   (click)="eliminarColumna(columna, $event)"
                   title="Eliminar columna"
@@ -75,6 +98,7 @@
                   ✕
                 </button>
               </div>
+              }
             </div>
 
             <div
@@ -82,6 +106,7 @@
               cdkDropList
               [id]="columna.id"
               [cdkDropListData]="columna.tarjetas"
+              cdkDropListSortingDisabled
               (cdkDropListDropped)="drop($event)"
             >
               @for (tarjeta of getTarjetasFiltradas(columna); track tarjeta.id) {
@@ -89,6 +114,7 @@
                   class="tarjeta"
                   cdkDrag
                   [cdkDragData]="tarjeta"
+                  [cdkDragDisabled]="!puedeEditar"
                   (cdkDragStarted)="onDragStarted()"
                   (cdkDragEnded)="onDragEnded()"
                   (click)="abrirTarjeta(tarjeta)"
@@ -97,11 +123,12 @@
                     <div class="tarjeta-placeholder"></div>
                   </ng-template>
 
+                  @if (puedeEditar) {
                   <!-- Check redondo para archivar tarjeta -->
                   <button
                     class="btn-card-check"
                     (click)="archivarTarjetaCheck(tarjeta, columna, $event)"
-                    title="Marcar como completada y archivar"
+                    [title]="(tarjeta.factura?.trim() && tarjeta.metodoTramitacion?.trim()) ? 'Marcar como completada y archivar' : 'Rellena Factura y Método de tramitación para completar'"
                   >
                     <span class="check-circle"></span>
                   </button>
@@ -114,6 +141,7 @@
                   >
                     🗑️
                   </button>
+                  }
 
                   @if (tarjeta.etiquetas.length > 0) {
                     <div class="tarjeta__etiquetas">
@@ -135,14 +163,30 @@
                     <span class="prioridad" [class]="prioridadClass(tarjeta.prioridad)">
                       {{ prioridadLabel(tarjeta.prioridad) }}
                     </span>
+                    @if (tarjeta.fechaLimite) {
+                      <app-plazo [fecha]="tarjeta.fechaLimite" />
+                    }
                     @if (tarjeta.incidencia && tarjeta.incidencia !== 'Sin incidencia') {
                       <span class="incidencia-badge" [title]="tarjeta.incidencia">
                         ⚠️ {{ tarjeta.incidencia }}
                       </span>
                     }
+                    @if (tarjeta.factura) {
+                      <span class="factura-badge" [title]="'Factura: ' + tarjeta.factura + (tarjeta.metodoTramitacion ? ' · ' + tarjeta.metodoTramitacion : '')">
+                        🧾 {{ tarjeta.factura }}
+                      </span>
+                    }
                     @if (tarjeta.comentarios.length > 0) {
                       <span class="comentarios-badge">
                         💬 {{ tarjeta.comentarios.length }}
+                      </span>
+                    }
+                    @if (tarjeta.asignadoA) {
+                      <span class="asignado-chip" [title]="'Asignada a ' + tarjeta.asignadoA.nombre">
+                        <span class="asignado-chip__avatar" [style.background]="tarjeta.asignadoA.colorAvatar">
+                          {{ tarjeta.asignadoA.iniciales }}
+                        </span>
+                        <span class="asignado-chip__nombre">{{ tarjeta.asignadoA.nombre.split(' ')[0] }}</span>
                       </span>
                     }
                   </div>
@@ -151,25 +195,29 @@
 
               @if (getTarjetasFiltradas(columna).length === 0) {
                 <div class="columna__vacia">
-                  {{ textoBusqueda ? 'Sin coincidencias' : 'Sin tarjetas' }}
+                  {{ textoBusqueda || cumpleFiltros ? 'Sin coincidencias' : 'Sin tarjetas' }}
                 </div>
               }
             </div>
 
             <!-- Botón inferior para añadir tarjeta rápido -->
+            @if (puedeEditar) {
             <div class="columna__footer">
               <button class="btn-add-card-bottom" (click)="abrirModalCrearTarjeta(columna)">
                 + Añadir tarjeta
               </button>
             </div>
+            }
 
           </div>
         }
 
         <!-- Botón flotante para añadir columna al final de la fila -->
+        @if (puedeEditar) {
         <div class="add-col-placeholder" (click)="abrirModalCrearColumna()">
           <span>+ Añadir otra columna</span>
         </div>
+        }
 
       </div>
     </div>
@@ -180,10 +228,20 @@
   @if (tarjetaSeleccionada) {
     <app-tarjeta-detalle
       [tarjeta]="tarjetaSeleccionada"
+      [tableroId]="tablero.id"
       [tableroColor]="tablero.color"
+      [soloLectura]="!puedeEditar"
+      [esCarroceria]="true"
+      [mostrarValidacionCompletado]="mostrarValidacionCompletado"
       (cerrar)="cerrarModal()"
       (eliminar)="onTarjetaEliminadaDesdeModal($event)"
+      (cambio)="guardarTarjeta(tarjetaSeleccionada)"
+      (completar)="completarTarjetaDesdeModal()"
     />
+  }
+
+  @if (automatizacionesAbierto) {
+    <app-automatizaciones [tablero]="tablero" (cerrar)="automatizacionesAbierto = false" />
   }
 
   <!-- MODAL GESTOR DE ETIQUETAS -->
@@ -206,7 +264,7 @@
     <div class="modal-overlay" (click)="modalCrearColumnaAbierto = false">
       <div class="modal-dialog" (click)="$event.stopPropagation()">
         <div class="modal-dialog__header">
-          <h3>Nueva Columna</h3>
+          <h3>{{ columnaEnEdicion ? 'Editar Columna' : 'Nueva Columna' }}</h3>
           <button class="btn-close" (click)="modalCrearColumnaAbierto = false">✕</button>
         </div>
         <div class="modal-dialog__body">
@@ -216,9 +274,19 @@
               type="text"
               placeholder="Ej. En Espera de Peritaje..."
               [(ngModel)]="nuevoNombreColumna"
-              (keydown.enter)="guardarNuevaColumna()"
+              (keydown.enter)="guardarColumna()"
             />
           </div>
+          @if (columnaEnEdicion) {
+            <div class="form-group">
+              <label for="posicion-columna">Posición</label>
+              <select id="posicion-columna" [(ngModel)]="posicionColumna">
+                @for (c of tablero.columnas; track c.id) {
+                  <option [ngValue]="$index + 1">{{ $index + 1 }}{{ c === columnaEnEdicion ? ' (actual)' : '' }}</option>
+                }
+              </select>
+            </div>
+          }
           <div class="form-group">
             <label>Color distintivo</label>
             <div class="color-palette">
@@ -239,9 +307,9 @@
           <button
             class="btn-primary"
             [disabled]="!nuevoNombreColumna.trim()"
-            (click)="guardarNuevaColumna()"
+            (click)="guardarColumna()"
           >
-            Crear Columna
+            {{ columnaEnEdicion ? 'Guardar' : 'Crear Columna' }}
           </button>
         </div>
       </div>
@@ -286,6 +354,24 @@
               </select>
             </div>
           </div>
+          <div class="form-row form-row--2col">
+            <div class="form-group">
+              <label>Factura</label>
+              <input
+                type="text"
+                placeholder="Ej. FAC-2026-001"
+                [(ngModel)]="nuevaFacturaTarjeta"
+              />
+            </div>
+            <div class="form-group">
+              <label>Método de tramitación</label>
+              <input
+                type="text"
+                placeholder="Ej. Peritación / Directo..."
+                [(ngModel)]="nuevoMetodoTramitacionTarjeta"
+              />
+            </div>
+          </div>
           <div class="form-group">
             <label>Etiquetas</label>
             <div class="etq-chips-selector">
@@ -323,5 +409,9 @@
         </div>
       </div>
     </div>
+  }
+
+  @if (toastVisible) {
+    <div class="toast-popup">{{ toastMensaje }}</div>
   }
 }

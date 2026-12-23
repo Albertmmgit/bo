@@ -1,22 +1,25 @@
-// ─── Estructura de la página con Barra Superior Fija ────────────────────────
+// ─── Layout general ──────────────────────────────────────────────────────────
 .garantias-page {
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  background: #f8f9fa;
+  background: var(--bg-page);
   position: relative;
+  font-family: var(--font-apple);
 }
 
-// ─── BARRA SUPERIOR FIJA (STICKY) ───────────────────────────────────────────
+// ─── BARRA SUPERIOR (Apple Topbar) ───────────────────────────────────────────
 .garantias-topbar {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: #ffffff;
-  border-bottom: 1px solid #e8eaed;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
-  padding: 1rem 1.5rem;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-xs);
+  padding: 0.85rem 1.5rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -28,265 +31,601 @@
     .title-with-badge {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
-
+      gap: 0.65rem;
       h1 {
         margin: 0;
-        font-size: 1.35rem;
-        font-weight: 700;
-        color: #202124;
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: var(--text-primary);
+        letter-spacing: -0.02em;
       }
-
       .badge-count {
-        background: #e8f0fe;
-        color: #1a73e8;
-        font-size: 0.75rem;
-        font-weight: 700;
-        padding: 0.2rem 0.6rem;
-        border-radius: 12px;
+        background: var(--accent-muted);
+        color: var(--accent);
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 0.2rem 0.55rem;
+        border-radius: var(--radius-full);
       }
     }
-
     .subtitle {
       margin: 0.2rem 0 0;
-      font-size: 0.85rem;
-      color: #5f6368;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
     }
   }
 
   .topbar-right {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.65rem;
   }
 }
 
-// ─── Botones ────────────────────────────────────────────────────────────────
+// ─── PESTAÑAS PRINCIPALES (Apple Segmented Tabs) ────────────────────────────
+.garantias-tabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  padding: 0 1.5rem;
+  flex-shrink: 0;
+
+  .gtab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.1rem;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+
+    &:hover {
+      color: var(--text-primary);
+    }
+
+    &.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .gtab-badge {
+      background: var(--bg-hover);
+      color: var(--text-secondary);
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 0.1rem 0.45rem;
+      border-radius: var(--radius-full);
+    }
+  }
+}
+
+// ─── Botones ─────────────────────────────────────────────────────────────────
 .btn {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.55rem 1.15rem;
-  border-radius: 8px;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-sm);
   font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
+  font-weight: 500;
   border: 1px solid transparent;
-  transition: all 0.2s;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all var(--transition-fast);
 
-  &.btn-primary {
-    background: #1a73e8;
-    color: #ffffff;
-    box-shadow: 0 1px 3px rgba(26, 115, 232, 0.3);
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &-primary {
+    background: var(--accent);
+    color: var(--text-inverse);
+    box-shadow: var(--shadow-xs);
 
     &:hover {
-      background: #1557b0;
-      box-shadow: 0 2px 6px rgba(26, 115, 232, 0.4);
+      background: var(--accent-hover);
+    }
+
+    &:active {
+      background: var(--accent-active);
     }
   }
 
-  &.btn-secondary {
-    background: #ffffff;
-    border-color: #dadce0;
-    color: #3c4043;
+  &-secondary {
+    background: var(--bg-surface-secondary);
+    color: var(--text-primary);
+    border-color: var(--border-subtle);
 
     &:hover {
-      background: #f1f3f4;
-      border-color: #bdc1c6;
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
     }
   }
 }
 
-// ─── Contenedor y Tabla con Scroll Independiente ─────────────────────────────
-.table-container {
+// ════════════════════════════════════════════════════════════════════════════
+// REGISTRO (tabla hoja de cálculo - Apple minimalista)
+// ════════════════════════════════════════════════════════════════════════════
+.registro-body {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: var(--bg-page);
+}
+
+.registro-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.75rem 1.5rem;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+
+  .reg-search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1;
+    max-width: 440px;
+
+    .reg-search-icon {
+      position: absolute;
+      left: 0.85rem;
+      color: var(--text-tertiary);
+      pointer-events: none;
+    }
+
+    .reg-search-input {
+      width: 100%;
+      padding: 0.5rem 2.2rem 0.5rem 2.4rem;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      transition: all var(--transition-fast);
+
+      &:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: var(--focus-ring);
+      }
+    }
+
+    .reg-clear-btn {
+      position: absolute;
+      right: 0.75rem;
+      background: transparent;
+      border: none;
+      color: var(--text-tertiary);
+      font-size: 0.85rem;
+      cursor: pointer;
+
+      &:hover { color: var(--text-primary); }
+    }
+  }
+
+  .reg-meta {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+  }
+}
+
+.registro-table-wrapper {
   flex: 1;
   overflow: auto;
-  padding: 1.25rem 1.5rem;
 }
 
-.table-wrapper {
-  background: #ffffff;
-  border-radius: 10px;
-  border: 1px solid #e8eaed;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
-  overflow-x: auto;
-}
-
-.editable-table {
-  width: 100%;
+.registro-table {
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
-  font-size: 0.86rem;
-  min-width: 1100px;
+  font-size: 0.82rem;
 
   thead {
     position: sticky;
     top: 0;
     z-index: 10;
-    background: #f1f3f4;
-
-    th {
-      padding: 0.75rem 0.85rem;
-      text-align: left;
-      font-weight: 600;
-      color: #3c4043;
-      border-bottom: 2px solid #dadce0;
-      white-space: nowrap;
-    }
   }
 
-  tbody {
-    tr {
-      border-bottom: 1px solid #f1f3f4;
-      transition: background 0.15s;
+  th {
+    background: var(--bg-surface-secondary);
+    color: var(--text-secondary);
+    font-weight: 600;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.65rem 0.9rem;
+    border-bottom: 1px solid var(--border-subtle);
+    border-right: 1px solid var(--border-subtle);
+    white-space: nowrap;
+    text-align: left;
 
-      &:hover {
-        background: #fbfbfc;
-      }
+    &:last-child { border-right: none; }
+  }
+
+  tbody tr {
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background var(--transition-fast);
+    background: var(--bg-surface);
+
+    &:hover td {
+      background: var(--bg-hover);
+    }
+
+    &:nth-child(even) td {
+      background: var(--bg-surface-secondary);
+    }
+
+    &:nth-child(even):hover td {
+      background: var(--bg-hover);
     }
   }
 
   td {
-    padding: 0.4rem 0.6rem;
+    padding: 0.65rem 0.9rem;
+    color: var(--text-primary);
+    border-right: 1px solid var(--border-subtle);
+    vertical-align: top;
+
+    &:last-child { border-right: none; }
+  }
+}
+
+// Column widths
+.th-date, td.td-mono    { min-width: 90px; font-family: var(--font-apple); font-size: 0.78rem; color: var(--text-secondary); }
+.th-taller              { min-width: 60px; }
+.th-mat                 { min-width: 90px; }
+.th-ref                 { min-width: 90px; }
+.th-num                 { min-width: 70px; }
+.th-desc                { min-width: 300px; max-width: 380px; }
+.th-estado              { min-width: 110px; }
+.th-fotos               { min-width: 110px; }
+.th-motivo              { min-width: 220px; max-width: 300px; }
+.th-obs                 { min-width: 200px; max-width: 280px; }
+
+.td-center { text-align: center; }
+
+.td-mat {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 0.82rem;
+}
+
+.td-desc, .td-motivo, .td-obs {
+  white-space: normal;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.td-fotos {
+  text-align: center;
+  font-size: 0.8rem;
+}
+
+.td-empty { color: var(--text-tertiary); }
+
+// Chips de taller
+.taller-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 24px;
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+// Badge de estados del Registro
+.reg-status {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-full);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+
+  &--sm { font-size: 0.65rem; padding: 0.15rem 0.45rem; }
+
+  &.rst-aprobado  { background: var(--color-success-bg); color: var(--color-success-text); }
+  &.rst-procesado { background: var(--accent-muted);     color: var(--accent); }
+  &.rst-pendiente { background: var(--color-warning-bg); color: var(--color-warning-text); }
+  &.rst-rechazado { background: var(--color-error-bg);   color: var(--color-error-text); }
+  &.rst-anulado   { background: var(--bg-hover);         color: var(--text-secondary); }
+  &.rst-revision  { background: rgba(88, 86, 214, 0.12); color: var(--color-purple); }
+}
+
+.fotos-warning {
+  font-size: 0.75rem;
+  color: var(--color-warning-text);
+  font-weight: 500;
+}
+
+.fotos-ok {
+  font-size: 0.95rem;
+}
+
+.reg-empty {
+  padding: 2.5rem 1rem !important;
+  text-align: center;
+  color: var(--text-secondary) !important;
+}
+
+// ─── Incidencias (usa además los estilos de la tabla de Registro) ────────────
+.inc-toolbar {
+  justify-content: flex-start;
+
+  .reg-search-box { min-width: 240px; }
+  .reg-meta { margin-left: auto; }
+}
+
+.inc-filter-chips,
+.chip-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+}
+
+.chip-group { gap: 0.4rem; }
+.chip-label { font-size: 0.78rem; color: var(--text-secondary); }
+
+.inc-select {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  cursor: pointer;
+
+  &:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+}
+
+.incidencias-table {
+  td { vertical-align: middle; }
+  tbody tr.row-caducada td { background: var(--color-error-bg); }
+}
+
+.td-incidencia { font-weight: 500; white-space: nowrap; }
+
+.tipo-tag {
+  display: inline-block;
+  width: 24px;
+  border-radius: var(--radius-xs);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 24px;
+
+  &--c { background: var(--color-info-bg);    color: var(--color-info-text); }
+  &--w { background: var(--color-success-bg); color: var(--color-success-text); }
+}
+
+.check-icon {
+  color: var(--text-tertiary);
+
+  &--si { color: var(--color-success-text); font-weight: 700; }
+}
+
+.dias-badge {
+  font-weight: 600;
+
+  &.dias-warn  { color: var(--color-warning-text); }
+  &.dias-alert { color: var(--color-error-text); }
+}
+
+.btn-incidencia {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover { border-color: var(--accent); }
+
+  &--activa {
+    background: var(--color-warning-bg);
+    color: var(--color-warning-text);
+    font-weight: 600;
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// EXPEDIENTES (tabla editable original — estilo Apple)
+// ════════════════════════════════════════════════════════════════════════════
+.table-container {
+  flex: 1;
+  overflow: auto;
+  background: var(--bg-page);
+  padding: 1rem 1.5rem;
+}
+
+.table-wrapper {
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-xs);
+}
+
+.editable-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 1310px;
+  font-size: 0.85rem;
+
+  thead {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  th {
+    padding: 0.75rem 0.85rem;
+    background: var(--bg-surface-secondary);
+    color: var(--text-secondary);
+    font-weight: 600;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 1px solid var(--border-subtle);
+    white-space: nowrap;
+    text-align: left;
+  }
+
+  td {
+    padding: 0.45rem 0.65rem;
+    border-bottom: 1px solid var(--border-subtle);
     vertical-align: middle;
   }
+
+  tr:hover td { background: var(--bg-hover); }
 }
 
-// ─── Estilos de Celdas y Campos Editables ─────────────────────────────────────
-.cell-readonly {
+.col-check,
+.cell-check     { width: 40px; text-align: center; }
+
+.check-envio {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.btn-devolver {
+  margin-left: 0.35rem;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.fila-marcada td { background: var(--accent-muted); }
+
+.col-expediente { width: 140px; }
+.col-matricula  { width: 100px; }
+.col-vehiculo   { min-width: 180px; }
+.col-cliente    { min-width: 160px; }
+.col-averia     { min-width: 200px; }
+.col-estado     { min-width: 160px; }
+.col-incidencia { min-width: 210px; }
+.col-coste      { width: 110px; }
+.col-fecha      { width: 130px; }
+.col-obs        { min-width: 200px; }
+.col-actions    { width: 50px; text-align: center; }
+
+.cell-readonly { background: var(--bg-surface-secondary) !important; }
+
+.expediente-pill {
   white-space: nowrap;
-
-  .expediente-pill {
-    display: inline-block;
-    padding: 0.25rem 0.6rem;
-    background: #f1f3f4;
-    color: #1f1f1f;
-    font-weight: 700;
-    font-family: monospace;
-    font-size: 0.82rem;
-    border-radius: 6px;
-    border: 1px solid #e0e0e0;
-    user-select: all;
-  }
-}
-
-.cell-editable {
-  padding: 0.25rem 0.4rem;
+  background: var(--accent-muted);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.2rem 0.5rem;
+  border-radius: var(--radius-xs);
 }
 
 .input-table {
   width: 100%;
-  padding: 0.45rem 0.6rem;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
+  padding: 0.3rem 0.4rem;
+  font-size: 0.85rem;
   background: transparent;
-  font-family: inherit;
-  font-size: 0.86rem;
-  color: #202124;
-  outline: none;
-  box-sizing: border-box;
-  transition: all 0.15s;
+  color: var(--text-primary);
+  transition: all var(--transition-fast);
 
-  &:hover {
-    border-color: #dadce0;
-    background: #ffffff;
-  }
-
+  &:hover { background: var(--bg-hover); }
   &:focus {
-    border-color: #1a73e8;
-    background: #ffffff;
-    box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.15);
-  }
-
-  &.input-matricula {
-    font-weight: 600;
-    text-transform: uppercase;
-    font-family: monospace;
-    letter-spacing: 0.05em;
-  }
-
-  &.text-right {
-    text-align: right;
-  }
-
-  &.font-mono {
-    font-family: monospace;
+    outline: none;
+    background: var(--bg-surface);
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
   }
 }
+
+.input-matricula { font-family: var(--font-mono); font-weight: 600; text-transform: uppercase; }
+.text-right { text-align: right; }
+.font-mono  { font-family: var(--font-mono); }
 
 .select-table {
   width: 100%;
-  padding: 0.4rem 0.5rem;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: #f8f9fa;
-  font-size: 0.8rem;
-  font-weight: 600;
-  outline: none;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  font-size: 0.82rem;
+  background: var(--bg-surface);
   cursor: pointer;
-  transition: all 0.15s;
+  color: var(--text-primary);
 
-  &:hover, &:focus {
-    border-color: #dadce0;
-    background: #ffffff;
-  }
-
-  &[data-estado="En Revisión"] { background: #fef7e0; color: #b06000; }
-  &[data-estado="Aprobada"] { background: #e6f4ea; color: #137333; }
-  &[data-estado="Pendiente Piezas"] { background: #e8f0fe; color: #1a73e8; }
-  &[data-estado="Rechazada"] { background: #fce8e6; color: #c5221f; }
-  &[data-estado="Completada"] { background: #f1f3f4; color: #5f6368; }
+  &[data-estado="En Revisión"]     { background: var(--color-warning-bg); color: var(--color-warning-text); border-color: rgba(255, 159, 10, 0.3); }
+  &[data-estado="Aprobada"]        { background: var(--color-success-bg); color: var(--color-success-text); border-color: rgba(52, 199, 89, 0.3); }
+  &[data-estado="Pendiente Piezas"]{ background: var(--accent-muted);     color: var(--accent);             border-color: rgba(0, 113, 227, 0.3); }
+  &[data-estado="Rechazada"]       { background: var(--color-error-bg);   color: var(--color-error-text);   border-color: rgba(255, 59, 48, 0.3); }
+  &[data-estado="Completada"]      { background: rgba(88, 86, 214, 0.12); color: var(--color-purple);      border-color: rgba(88, 86, 214, 0.3); }
 }
 
-.cell-actions {
-  text-align: center;
-  width: 40px;
+.btn-delete {
+  background: transparent;
+  border: none;
+  font-size: 1rem;
+  cursor: pointer;
+  opacity: 0.5;
+  padding: 0.2rem;
+  color: var(--color-error);
 
-  .btn-delete {
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    font-size: 0.85rem;
-    padding: 0.3rem;
-    border-radius: 4px;
-    opacity: 0.4;
-    transition: all 0.15s;
-
-    &:hover {
-      opacity: 1;
-      background: #fce8e6;
-    }
+  &:hover {
+    opacity: 1;
+    transform: scale(1.08);
   }
 }
 
-// ─── Anchos y Tamaños de Columnas ─────────────────────────────────────────────
-.col-expediente { width: 140px; }
-.col-matricula  { width: 110px; }
-.col-vehiculo   { width: 180px; }
-.col-cliente    { width: 170px; }
-.col-averia     { width: 220px; }
-.col-estado     { width: 150px; }
-.col-coste      { width: 110px; }
-.col-fecha      { width: 130px; }
-.col-obs        { min-width: 200px; }
-.col-actions    { width: 44px; }
-
-// ─── Toast de Notificación ────────────────────────────────────────────────────
+// ─── Toast ────────────────────────────────────────────────────────────────────
 .toast-notification {
   position: fixed;
   bottom: 1.5rem;
   right: 1.5rem;
-  background: #202124;
-  color: #ffffff;
-  padding: 0.85rem 1.4rem;
-  border-radius: 8px;
+  background: var(--text-primary);
+  color: var(--text-inverse);
+  padding: 0.8rem 1.4rem;
+  border-radius: var(--radius-md);
   font-size: 0.88rem;
   font-weight: 500;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
-  z-index: 2000;
-  animation: slideUpToast 0.2s ease-out;
+  z-index: 999;
+  box-shadow: var(--shadow-lg);
+  animation: fadeIn 0.2s ease;
 }
 
-@keyframes slideUpToast {
-  from { transform: translateY(20px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
+
+.aviso-resuelta { display: block; margin-top: 0.25rem; font-weight: 600; color: var(--color-success-text); }

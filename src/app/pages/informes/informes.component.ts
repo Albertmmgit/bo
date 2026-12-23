@@ -1,267 +1,229 @@
-import { Component, inject, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { forkJoin, of } from 'rxjs';
+import { AuthService } from '../../core/services/auth.service';
+import { Dashboard } from '../../shared/components/panel-dashboard/dashboard.model';
+import { PanelDashboardComponent } from '../../shared/components/panel-dashboard/panel-dashboard.component';
+import { IncidenciasTarjetaService } from '../../shared/services/incidencias-tarjeta.service';
 import { TarjetaArchivadaService } from '../../shared/services/tarjeta-archivada.service';
 import { TableroService } from '../carroceria/services/tablero.service';
+import { GarantiasService } from '../garantias/services/garantias.service';
+import { IncidenciasService } from '../garantias/services/incidencias.service';
 import { RentingTableroService } from '../rentings/services/renting-tablero.service';
-import { Tarjeta, TipoIncidencia } from '../carroceria/models/tablero.model';
+import {
+  Estancia,
+  Expediente,
+  Incidencia,
+  Orden,
+  aFecha,
+  dashboardColumnas,
+  dashboardExpedientes,
+  dashboardGlobal,
+  dashboardIncidencias,
+  dashboardOrdenes,
+  dashboardTiemposCiclo,
+  estanciaDe,
+  incidenciaDeGarantia,
+  incidenciaDeTarjeta,
+  nombreTaller,
+  ordenCompletada,
+  ordenesActivas
+} from './informes-dashboards';
+import { InformesService } from './informes.service';
 
-export type ModuloFiltro = 'todos' | 'carroceria' | 'renting';
+const INFORMES = [
+  { id: 'global', titulo: '🌐 Visión global', actividad: 'Resumen' },
+  { id: 'renting', titulo: '🚗 Renting', modulo: 'Renting', actividad: 'Tarjetas' },
+  { id: 'carroceria', titulo: '🔧 Carrocería', modulo: 'Carrocería', actividad: 'Tarjetas' },
+  { id: 'garantias', titulo: '🛡️ Garantías', modulo: 'Garantías', actividad: 'Expedientes' }
+] as const;
 
-interface ReportMetric {
-  title: string;
-  value: string;
-  trend: string;
-  trendUp: boolean;
-  icon: string;
-  color: string;
-}
-
-interface EstadisticaIncidencia {
-  tipo: TipoIncidencia;
-  cantidad: number;
-  porcentaje: number;
-  color: string;
-}
-
-interface TarjetaTiempoItem {
-  tarjeta: Tarjeta;
-  modulo: 'Carrocería' | 'Renting';
-  dias: number;
-  horas: number;
-  tiempoFormateado: string;
-}
-
-interface TarjetaIncidenciaItem {
-  tarjeta: Tarjeta;
-  modulo: 'Carrocería' | 'Renting';
-  origen: string;
-  incidencia: string;
-  estado: string;
-}
+type Informe = (typeof INFORMES)[number];
+const VISTAS = ['actividad', 'incidencias', 'tiempos'] as const;
+type Vista = (typeof VISTAS)[number];
+type Periodo = 'todo' | 'semana' | 'mes' | 'trimestre' | 'ano' | 'personalizado';
 
 @Component({
   selector: 'app-informes',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule, PanelDashboardComponent],
   templateUrl: './informes.component.html',
   styleUrl: './informes.component.scss'
 })
 export class InformesComponent implements OnInit {
   private archivadasService = inject(TarjetaArchivadaService);
-  private tableroService = inject(TableroService);
-  private rentingTableroService = inject(RentingTableroService);
+  private carroceriaService = inject(TableroService);
+  private rentingService = inject(RentingTableroService);
+  private garantiasService = inject(GarantiasService);
+  private incidenciasTarjeta = inject(IncidenciasTarjetaService);
+  private incidenciasGarantia = inject(IncidenciasService);
+  private informesService = inject(InformesService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private destroyRef = inject(DestroyRef);
 
-  pestanaActiva: 'tiempos' | 'incidencias' = 'tiempos';
-  moduloSeleccionado: ModuloFiltro = 'todos';
+  private auth = inject(AuthService);
 
-  metrics: ReportMetric[] = [];
-  tarjetasConTiempo: TarjetaTiempoItem[] = [];
-  estadisticasIncidencias: EstadisticaIncidencia[] = [];
-  tarjetasConIncidencia: TarjetaIncidenciaItem[] = [];
+  /** El administrador de una sección solo ve el informe de la suya. */
+  readonly informes: readonly Informe[] = INFORMES.filter(i =>
+    i.id === 'global' ? this.auth.esAdminGeneral() : this.auth.puedeVer(i.id)
+  );
+  informe: Informe = this.informes[0];
+  vista: Vista = 'actividad';
+
+  periodo: Periodo = 'todo';
+  desde = '';
+  hasta = '';
+  /** Tablero o taller elegido; vacío, todos. */
+  grupo = '';
+
+  cargando = false;
+  hayError = false;
+  /** Null hasta que hay datos: nunca se muestran cifras a medio cargar. */
+  dashboard: Dashboard | null = null;
+  grupos: string[] = [];
+
+  private ordenes: Orden[] = [];
+  private expedientes: Expediente[] = [];
+  private incidencias: Incidencia[] = [];
+  private estancias: Estancia[] = [];
 
   ngOnInit(): void {
-    this.cargarDatos();
-  }
-
-  cambiarPestana(p: 'tiempos' | 'incidencias'): void {
-    this.pestanaActiva = p;
-  }
-
-  seleccionarModulo(m: ModuloFiltro): void {
-    this.moduloSeleccionado = m;
-    this.cargarDatos();
-  }
-
-  // Helper para determinar el módulo de una tarjeta
-  determinarModulo(tarjeta: Tarjeta): 'Carrocería' | 'Renting' {
-    const id = tarjeta.origenTableroId || '';
-    if (id.startsWith('r')) {
-      return 'Renting';
-    }
-    return 'Carrocería';
-  }
-
-  get tiemposFiltrados(): TarjetaTiempoItem[] {
-    if (this.moduloSeleccionado === 'todos') {
-      return this.tarjetasConTiempo;
-    }
-    const target = this.moduloSeleccionado === 'carroceria' ? 'Carrocería' : 'Renting';
-    return this.tarjetasConTiempo.filter(item => item.modulo === target);
-  }
-
-  get incidenciasFiltradas(): TarjetaIncidenciaItem[] {
-    if (this.moduloSeleccionado === 'todos') {
-      return this.tarjetasConIncidencia;
-    }
-    const target = this.moduloSeleccionado === 'carroceria' ? 'Carrocería' : 'Renting';
-    return this.tarjetasConIncidencia.filter(item => item.modulo === target);
-  }
-
-  cargarDatos(): void {
-    const archivadas = this.archivadasService.getArchivadas();
-
-    // 1. Mapeo de tiempos con identificación del módulo
-    this.tarjetasConTiempo = archivadas.map(t => {
-      const creacion = new Date(t.fechaCreacion).getTime();
-      const archivo = t.fechaArchivado ? new Date(t.fechaArchivado).getTime() : Date.now();
-      const diffMs = Math.max(0, archivo - creacion);
-
-      const totalHoras = Math.round(diffMs / (1000 * 60 * 60));
-      const dias = Math.floor(totalHoras / 24);
-      const horasRestantes = totalHoras % 24;
-
-      const tiempoFormateado = dias > 0
-        ? `${dias}d ${horasRestantes}h`
-        : `${horasRestantes}h`;
-
-      return {
-        tarjeta: t,
-        modulo: this.determinarModulo(t),
-        dias,
-        horas: totalHoras,
-        tiempoFormateado
-      };
+    // En la URL para poder enlazar un informe y volver a él con "atrás"
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.informe = this.informes.find(i => i.id === params.get('informe')) ?? this.informes[0];
+      const vista = VISTAS.find(v => v === params.get('vista')) ?? 'actividad';
+      this.vista = vista === 'tiempos' && !this.conTiempos ? 'actividad' : vista;
+      this.grupo = '';
+      if (this.dashboard) this.calcular();
     });
+    this.cargar();
+  }
 
-    // 2. Tarjetas para análisis de incidencias (activas + archivadas)
-    const todasLasTarjetasConModulo: { tarjeta: Tarjeta; modulo: 'Carrocería' | 'Renting'; tableroNombre: string }[] = [];
+  abrir(informe: Informe['id'], vista: Vista = 'actividad'): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { informe, vista: vista === 'actividad' ? null : vista }
+    });
+  }
 
-    // Archivadas
-    for (const t of archivadas) {
-      todasLasTarjetasConModulo.push({
-        tarjeta: t,
-        modulo: this.determinarModulo(t),
-        tableroNombre: t.origenTableroNombre || 'Archivadas'
+  cargar(): void {
+    const [renting, carroceria, garantias] = (['renting', 'carroceria', 'garantias'] as const).map(s => this.auth.puedeVer(s));
+    this.cargando = true;
+    this.hayError = false;
+    forkJoin({
+      renting: renting ? this.rentingService.cargarDesdeServidor() : of([]),
+      carroceria: carroceria ? this.carroceriaService.cargarDesdeServidor() : of([]),
+      archivadas: this.archivadasService.cargarDesdeServidor(),
+      incRenting: renting ? this.incidenciasTarjeta.listar('renting') : of([]),
+      incCarroceria: carroceria ? this.incidenciasTarjeta.listar('carroceria') : of([]),
+      expedientes: garantias ? this.garantiasService.obtenerExpedientes() : of([]),
+      estancias: renting ? this.informesService.tiemposRenting() : of([]),
+      incGarantias: garantias ? this.incidenciasGarantia.obtener() : of([])
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: d => {
+          this.cargando = false;
+          this.ordenes = [
+            ...ordenesActivas(this.rentingService.getTableros(), 'Renting'),
+            ...ordenesActivas(this.carroceriaService.getTableros(), 'Carrocería'),
+            ...d.archivadas.map(ordenCompletada)
+          ];
+          this.expedientes = d.expedientes.map(datos => ({
+            datos,
+            grupo: nombreTaller(datos.taller),
+            fecha: aFecha(datos.fechaApertura)
+          }));
+          this.incidencias = [
+            ...[...d.incRenting, ...d.incCarroceria].map(incidenciaDeTarjeta),
+            ...d.incGarantias.map(incidenciaDeGarantia)
+          ];
+          this.estancias = d.estancias.map(estanciaDe);
+          this.calcular();
+        },
+        error: () => {
+          this.cargando = false;
+          this.hayError = true;
+          this.dashboard = null;
+        }
       });
-    }
-
-    // Carrocería activas
-    for (const tab of this.tableroService.getTableros()) {
-      for (const col of tab.columnas) {
-        for (const t of col.tarjetas) {
-          todasLasTarjetasConModulo.push({
-            tarjeta: t,
-            modulo: 'Carrocería',
-            tableroNombre: tab.nombre
-          });
-        }
-      }
-    }
-
-    // Renting activas
-    for (const tab of this.rentingTableroService.getTableros()) {
-      for (const col of tab.columnas) {
-        for (const t of col.tarjetas) {
-          todasLasTarjetasConModulo.push({
-            tarjeta: t,
-            modulo: 'Renting',
-            tableroNombre: tab.nombre
-          });
-        }
-      }
-    }
-
-    // Filtrar incidencias reales
-    const conIncidencia = todasLasTarjetasConModulo.filter(
-      item => item.tarjeta.incidencia && item.tarjeta.incidencia !== 'Sin incidencia'
-    );
-
-    this.tarjetasConIncidencia = conIncidencia.map(item => ({
-      tarjeta: item.tarjeta,
-      modulo: item.modulo,
-      origen: item.tableroNombre,
-      incidencia: item.tarjeta.incidencia!,
-      estado: item.tarjeta.archivada ? 'Archivada' : 'En Curso'
-    }));
-
-    // Estadísticas según el módulo seleccionado
-    this.recalcularMetricasYEstadisticas(todasLasTarjetasConModulo);
   }
 
-  private recalcularMetricasYEstadisticas(
-    todas: { tarjeta: Tarjeta; modulo: 'Carrocería' | 'Renting' }[]
-  ): void {
-    // Filtrar datasets por módulo activo
-    const listaTiempos = this.tiemposFiltrados;
-    const listaIncidencias = this.incidenciasFiltradas;
-
-    const totalTarjetasModulo = this.moduloSeleccionado === 'todos'
-      ? todas.length
-      : todas.filter(t => (this.moduloSeleccionado === 'carroceria' ? t.modulo === 'Carrocería' : t.modulo === 'Renting')).length;
-
-    // Tiempo medio
-    let sumaHoras = 0;
-    for (const item of listaTiempos) {
-      sumaHoras += item.horas;
-    }
-    const mediaHoras = listaTiempos.length ? Math.round(sumaHoras / listaTiempos.length) : 0;
-    const diasMedios = (mediaHoras / 24).toFixed(1);
-
-    // Agrupación de incidencias
-    const conteo: Record<string, number> = {};
-    for (const item of listaIncidencias) {
-      conteo[item.incidencia] = (conteo[item.incidencia] || 0) + 1;
-    }
-
-    const totalInc = listaIncidencias.length;
-    const colores = ['#e74c3c', '#e67e22', '#f39c12', '#8e44ad', '#2980b9', '#16a085', '#0284c7'];
-    let colorIdx = 0;
-
-    this.estadisticasIncidencias = Object.keys(conteo).map(k => ({
-      tipo: k as TipoIncidencia,
-      cantidad: conteo[k],
-      porcentaje: totalInc ? Math.round((conteo[k] / totalInc) * 100) : 0,
-      color: colores[colorIdx++ % colores.length]
-    })).sort((a, b) => b.cantidad - a.cantidad);
-
-    // Métricas para la cabecera dinámica
-    const nombreModulo = this.moduloSeleccionado === 'carroceria'
-      ? 'Carrocería'
-      : this.moduloSeleccionado === 'renting'
-      ? 'Renting'
-      : 'Global';
-
-    this.metrics = [
-      {
-        title: `Tiempo Medio (${nombreModulo})`,
-        value: `${diasMedios} días`,
-        trend: `${mediaHoras} horas medias de ciclo`,
-        trendUp: true,
-        icon: '⏱️',
-        color: '#1a73e8'
-      },
-      {
-        title: `Tarjetas Archivadas (${nombreModulo})`,
-        value: `${listaTiempos.length}`,
-        trend: 'Completadas y analizadas',
-        trendUp: true,
-        icon: '📦',
-        color: '#27ae60'
-      },
-      {
-        title: `Incidencias (${nombreModulo})`,
-        value: `${listaIncidencias.length}`,
-        trend: `${((listaIncidencias.length / (totalTarjetasModulo || 1)) * 100).toFixed(1)}% sobre total`,
-        trendUp: false,
-        icon: '⚠️',
-        color: '#e67e22'
-      },
-      {
-        title: `Total Operaciones (${nombreModulo})`,
-        value: `${totalTarjetasModulo}`,
-        trend: 'Tarjetas activas + archivadas',
-        trendUp: true,
-        icon: this.moduloSeleccionado === 'carroceria' ? '🔧' : this.moduloSeleccionado === 'renting' ? '🚗' : '📊',
-        color: '#8e44ad'
-      }
-    ];
+  /** Renting mide cada columna; Carrocería, solo de la creación al final. */
+  get conTiempos(): boolean {
+    return this.informe.id === 'renting' || this.informe.id === 'carroceria';
   }
 
-  formatearFecha(fecha: Date): string {
-    return new Intl.DateTimeFormat('es-ES', {
-      day: '2-digit', month: 'short', year: 'numeric',
-      hour: '2-digit', minute: '2-digit'
-    }).format(new Date(fecha));
+  get esGarantias(): boolean {
+    return this.informe.id === 'garantias';
+  }
+
+  /** Fecha por la que filtra el período en la vista actual. */
+  get criterioFecha(): string {
+    if (this.vista === 'incidencias') return 'fecha de detección';
+    if (this.vista === 'tiempos' && this.informe.id === 'renting') return 'fecha de entrada en la columna';
+    if (this.informe.id === 'global') return 'fecha de creación, apertura o detección';
+    return this.esGarantias ? 'fecha de apertura' : 'fecha de creación';
+  }
+
+  calcular(): void {
+    const modulo = 'modulo' in this.informe ? this.informe.modulo : null;
+    const ordenes = this.ordenes.filter(o => !modulo || o.modulo === modulo);
+    const expedientes = !modulo || modulo === 'Garantías' ? this.expedientes : [];
+    const incidencias = this.incidencias.filter(i => !modulo || i.modulo === modulo);
+
+    this.grupos = modulo
+      ? [...new Set([...ordenes, ...expedientes, ...incidencias].map(x => x.grupo))].sort()
+      : [];
+
+    const [inicio, fin] = this.rango();
+    const enFiltro = (x: { fecha: Date | null; grupo: string }) =>
+      (!this.grupo || x.grupo === this.grupo) &&
+      ((!inicio && !fin) || (!!x.fecha && (!inicio || x.fecha >= inicio) && (!fin || x.fecha < fin)));
+
+    const o = ordenes.filter(enFiltro);
+    const e = expedientes.filter(enFiltro);
+    const i = incidencias.filter(enFiltro);
+
+    if (this.vista === 'incidencias') {
+      this.dashboard = dashboardIncidencias(i, !modulo ? 'módulo' : this.esGarantias ? 'taller' : 'tablero');
+    } else if (this.vista === 'tiempos') {
+      this.dashboard =
+        modulo === 'Renting' ? dashboardColumnas(this.estancias.filter(enFiltro)) : dashboardTiemposCiclo(o);
+    } else if (!modulo) {
+      this.dashboard = dashboardGlobal(o, e, i);
+    } else {
+      this.dashboard = this.esGarantias ? dashboardExpedientes(e) : dashboardOrdenes(o, i);
+    }
+  }
+
+  /** Inicio incluido y fin excluido del período elegido. */
+  private rango(): [Date | null, Date | null] {
+    const hoy = new Date();
+    const [a, m, d] = [hoy.getFullYear(), hoy.getMonth(), hoy.getDate()];
+    switch (this.periodo) {
+      case 'semana': {
+        const lunes = d - ((hoy.getDay() + 6) % 7);
+        return [new Date(a, m, lunes), new Date(a, m, lunes + 7)];
+      }
+      case 'mes':
+        return [new Date(a, m, 1), new Date(a, m + 1, 1)];
+      case 'trimestre': {
+        const inicio = m - (m % 3);
+        return [new Date(a, inicio, 1), new Date(a, inicio + 3, 1)];
+      }
+      case 'ano':
+        return [new Date(a, 0, 1), new Date(a + 1, 0, 1)];
+      case 'personalizado': {
+        const fin = aFecha(this.hasta);
+        fin?.setDate(fin.getDate() + 1);
+        return [aFecha(this.desde), fin];
+      }
+      default:
+        return [null, null];
+    }
   }
 }

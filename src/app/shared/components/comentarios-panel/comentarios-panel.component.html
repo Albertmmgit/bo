@@ -1,0 +1,130 @@
+<h4 class="comentarios-titulo">
+  💬 Comentarios
+  @if (comentarios.length > 0) {
+    <span class="badge">{{ comentarios.length }}</span>
+  }
+</h4>
+
+<!-- Lista de comentarios -->
+<div class="comentarios-lista">
+  @if (comentarios.length === 0) {
+    <div class="sin-comentarios">
+      <span>🗨️</span>
+      <p>Sin comentarios todavía.<br>¡Sé el primero!</p>
+    </div>
+  }
+
+  @for (comentario of comentariosOrdenados; track comentario.id) {
+    <div class="comentario">
+      <div class="comentario__avatar" [style.background]="comentario.colorAvatar">
+        {{ comentario.iniciales }}
+      </div>
+      <div class="comentario__body">
+        <div class="comentario__header">
+          <strong class="comentario__autor">{{ comentario.autor }}</strong>
+          <span class="comentario__fecha" [title]="formatearFecha(comentario.fecha)">
+            {{ formatearFechaRelativa(comentario.fecha) }}
+          </span>
+        </div>
+        <p class="comentario__texto">@for (s of segmentos(comentario); track $index) {<span [class.mencion]="s.mencion">{{ s.texto }}</span>}</p>
+      </div>
+    </div>
+  }
+</div>
+
+<!-- Nuevo comentario -->
+<div class="nuevo-comentario">
+  <div class="nc__avatar" [style.background]="usuario.color">
+    {{ usuario.iniciales }}
+  </div>
+  <div class="nc__cuerpo">
+    @if (sugerencias.length) {
+      <ul class="sugerencias" role="listbox" aria-label="Usuarios para mencionar">
+        @for (u of sugerencias; track u.id) {
+          <li
+            role="option"
+            class="sugerencia"
+            [class.sugerencia--activa]="$index === sugerenciaActiva"
+            [attr.aria-selected]="$index === sugerenciaActiva"
+            (mousedown)="$event.preventDefault(); insertarMencion(u, cajaComentario)"
+          >
+            <span class="sugerencia__avatar" [style.background]="u.avatarColor">{{ u.nombre.charAt(0) }}</span>
+            <span class="sugerencia__nombre">{{ u.nombre }}</span>
+            <span class="sugerencia__rol">{{ u.rol }}</span>
+          </li>
+        }
+      </ul>
+    }
+    @if (asunto) {
+      <div class="nc__asunto">
+        <span>⚠️ <strong>{{ asunto }}</strong><br />Elige a quién avisar y escribe un comentario.</span>
+        <button type="button" aria-label="No enviar aviso de la incidencia" (click)="asunto = ''">✕</button>
+      </div>
+    }
+    <select
+      #selUsuario
+      class="nc__usuario"
+      aria-label="Avisar a un usuario"
+      [disabled]="!mencionables.length"
+      (change)="avisarA(selUsuario, cajaComentario)"
+    >
+      <option value="">👤 Avisar a…</option>
+      @for (u of mencionables; track u.id) {
+        <option [value]="u.id" [disabled]="usuariosMencionados.includes(u)">{{ u.nombre }} · {{ u.rol }}</option>
+      }
+    </select>
+    @if (plantillas.length || puedeGestionarPlantillas) {
+      <div class="nc__plantillas">
+        <select #selPlantilla class="nc__usuario" aria-label="Usar una plantilla" [disabled]="!plantillas.length" (change)="usarPlantilla(selPlantilla, cajaComentario)">
+          <option value="">📝 Usar una plantilla…</option>
+          @for (p of plantillas; track p.id) { <option [value]="p.id">{{ p.titulo }}</option> }
+        </select>
+        @if (puedeGestionarPlantillas) {
+          <button type="button" (click)="gestorPlantillas = true">Gestionar</button>
+        }
+      </div>
+    }
+    <textarea
+      #cajaComentario
+      class="nc__textarea"
+      [(ngModel)]="nuevoComentario"
+      (input)="actualizarSugerencias(cajaComentario)"
+      (click)="actualizarSugerencias(cajaComentario)"
+      (blur)="cerrarSugerencias()"
+      (keydown)="onTextareaKeydown($event, cajaComentario)"
+      placeholder="Escribe un comentario... Usa @ para mencionar"
+      rows="3"
+    ></textarea>
+    @if (usuariosMencionados.length) {
+      <label class="nc__email" [class.nc__email--inactivo]="!emailDisponible">
+        <input
+          type="checkbox"
+          [disabled]="!emailDisponible"
+          [checked]="emailDisponible && avisarPorEmail"
+          (change)="avisarPorEmail = !avisarPorEmail"
+        />
+        {{ emailDisponible ? 'Avisar también por email' : 'Email sin configurar en el servidor' }}
+      </label>
+    }
+    @if (errorComentario) {
+      <p class="nc__error" role="alert">{{ errorComentario }}</p>
+    }
+    <div class="nc__footer">
+      <span class="nc__hint">⌘ + Enter para enviar</span>
+      @if (mostrarEnviar) {
+        <button
+          class="nc__btn"
+          (click)="enviarComentario()"
+          [disabled]="!nuevoComentario.trim() || enviandoComentario"
+          [style.background]="color"
+        >
+          {{ enviandoComentario ? 'Enviando…' : 'Enviar' }}
+        </button>
+      }
+    </div>
+  </div>
+</div>
+
+@if (gestorPlantillas) {
+  <app-plantillas-manager [seccion]="seccion" [plantillas]="plantillas" (cambio)="cargarPlantillas()" (cerrar)="gestorPlantillas = false" />
+}

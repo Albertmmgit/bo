@@ -1,0 +1,60 @@
+<div class="donut3d-card">
+
+  <!-- Header -->
+  <div class="donut3d-card-header">
+    <div>
+      <div class="title-with-pill">
+        <span class="donut3d-title">Donut 3D WebGL (Three.js)</span>
+        <span class="donut-badge-pill">{{ tasaAprobadas }}% Aprobadas</span>
+      </div>
+      <span class="donut3d-sub">Toroide 3D interactivo real · Arrastra para girar 360°</span>
+    </div>
+    <div class="header-right-tools">
+      <button class="btn-reset-view" (click)="resetView()" title="Restablecer ángulo y zoom">
+        ↺ Reset 3D
+      </button>
+    </div>
+  </div>
+
+  <!-- WebGL 3D Viewport (Agujero 100% abierto sin tapón central) -->
+  <div class="viewport-wrapper">
+    <div #canvasContainer class="canvas-container"></div>
+
+    <!-- Pista interactiva de uso -->
+    @if (!hasInteracted) {
+      <div class="interaction-hint">
+        <span class="hint-icon">🖱️</span>
+        <span>Arrastra con el ratón para rotar en 3D · Rueda: Zoom</span>
+      </div>
+    }
+
+    <!-- Tooltip dinámico al pasar el cursor (Raycast) -->
+    @if (hoveredItem) {
+      <div
+        class="donut3d-tooltip"
+        [style.left.px]="tooltipPos.x"
+        [style.top.px]="tooltipPos.y"
+      >
+        <span class="tooltip-dot" [style.background-color]="hoveredItem.color"></span>
+        <span class="tooltip-name">{{ hoveredItem.label }}:</span>
+        <span class="tooltip-count">{{ hoveredItem.count }} exp.</span>
+        <span class="tooltip-pct">({{ hoveredItem.pct }}%)</span>
+      </div>
+    }
+  </div>
+
+  <!-- Leyenda interactiva -->
+  <div class="donut3d-legend">
+    @for (s of items; track s.key) {
+      <div class="legend-row" [class.highlighted]="hoveredItem?.key === s.key">
+        <span class="legend-color-dot" [style.background-color]="s.color"></span>
+        <span class="legend-label">{{ s.label }}</span>
+        <span class="legend-count">{{ s.count }}</span>
+        <span class="legend-pct" [style.color]="s.color">{{ s.pct }}%</span>
+      </div>
+    } @empty {
+      <div class="legend-empty">Sin expedientes en el rango seleccionado</div>
+    }
+  </div>
+
+</div>

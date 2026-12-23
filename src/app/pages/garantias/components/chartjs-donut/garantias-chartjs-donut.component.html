@@ -1,0 +1,40 @@
+<div class="chartjs-donut-card">
+
+  <!-- Header -->
+  <div class="donut-card-header">
+    <div>
+      <div class="title-with-pill">
+        <span class="donut-title">Donut Dashboard (Chart.js 2D)</span>
+        <span class="donut-badge-pill">{{ tasaAprobadas }}% Aprobadas</span>
+      </div>
+      <span class="donut-sub">Gráfico de donut estándar para analítica de negocio</span>
+    </div>
+  </div>
+
+  <!-- Viewport de Chart.js -->
+  <div class="chart-viewport">
+    <canvas #chartCanvas class="chart-canvas"></canvas>
+
+    <!-- Núcleo central del Donut (2D limpio) -->
+    <div class="center-metrics-overlay">
+      <span class="core-pct">{{ tasaAprobadas }}%</span>
+      <span class="core-label">APROBADAS</span>
+      <span class="core-sub">{{ totalCount }} total</span>
+    </div>
+  </div>
+
+  <!-- Leyenda interactiva -->
+  <div class="donut-legend">
+    @for (s of items; track s.key) {
+      <div class="legend-row">
+        <span class="legend-color-dot" [style.background-color]="s.color"></span>
+        <span class="legend-label">{{ s.label }}</span>
+        <span class="legend-count">{{ s.count }}</span>
+        <span class="legend-pct" [style.color]="s.color">{{ s.pct }}%</span>
+      </div>
+    } @empty {
+      <div class="legend-empty">Sin expedientes en el rango seleccionado</div>
+    }
+  </div>
+
+</div>

@@ -1,0 +1,142 @@
+<div class="intro">
+  <p>Un email de lunes a viernes, a la hora que elijas. Quien no tenga nada pendiente ese día no lo recibe.</p>
+  <button type="button" class="boton boton--principal" (click)="nuevo()">+ Nuevo informe</button>
+</div>
+
+@if (!emailDisponible) {
+  <p class="alerta" role="status">
+    ✉️ El correo del servidor está sin configurar, así que todavía no se envía nada. Puedes dejar los informes preparados y ver cómo quedarán.
+  </p>
+}
+
+@if (cargando) {
+  <p class="vacio">Cargando…</p>
+} @else if (errorCarga) {
+  <p class="vacio">No se han podido cargar los informes. <button type="button" class="boton" (click)="cargar()">Reintentar</button></p>
+} @else {
+  <ul class="lista">
+    @for (i of informes; track i.id) {
+      <li [class.pausado]="!i.activo">
+        <div class="datos">
+          <strong>{{ i.nombre }} <span class="hora">{{ i.hora }}</span>@if (!i.activo) { <span class="hora">En pausa</span> }</strong>
+          <span><b>Lo reciben:</b> {{ nombres(i.destinatarios) }}</span>
+          <span><b>Incluye:</b> {{ textoContenido(i.contenido) }}</span>
+          <span><b>De quién:</b> {{ textoAlcance(i) }}</span>
+          @if (i.envios.length) {
+            <details>
+              <summary>Últimos envíos</summary>
+              @for (e of i.envios; track e.usuarioId) {
+                <small [class.mal]="e.resultado === 'error'">{{ nombres([e.usuarioId]) }}: {{ resultados[e.resultado] }} · {{ e.fecha | date: 'dd/MM/yyyy HH:mm' }}</small>
+              }
+            </details>
+          }
+        </div>
+        <div class="acciones">
+          <button type="button" class="boton" (click)="alternarActivo(i)">{{ i.activo ? 'Pausar' : 'Activar' }}</button>
+          <button type="button" class="boton" (click)="editar(i)">Editar</button>
+          <button type="button" class="boton boton--eliminar" (click)="eliminar(i)">Eliminar</button>
+        </div>
+      </li>
+    } @empty {
+      <li class="vacio">Todavía no hay informes. Crea el primero y elige quién lo recibe.</li>
+    }
+  </ul>
+}
+
+@if (datos; as d) {
+  <div class="fondo">
+    <form class="ventana" role="dialog" aria-modal="true" aria-labelledby="titulo-informe" (ngSubmit)="guardar()">
+      <header>
+        <h3 id="titulo-informe">{{ esNuevo ? 'Nuevo informe diario' : 'Editar informe diario' }}</h3>
+        <button type="button" class="cerrar" aria-label="Cerrar" (click)="cerrar()">✕</button>
+      </header>
+
+      <div class="cuerpo">
+        <div class="fila">
+          <label class="campo campo--ancho">Nombre (será el asunto del email)
+            <input type="text" name="nombre" maxlength="100" placeholder="Ej. Pendientes de carrocería" [(ngModel)]="d.nombre" />
+          </label>
+          <label class="campo">Hora
+            <input type="time" name="hora" [(ngModel)]="d.hora" />
+          </label>
+        </div>
+
+        <fieldset>
+          <legend>1. Quién lo recibe</legend>
+          <div class="opciones">
+            @for (u of opciones(d.destinatarios); track u.id) {
+              <label class="opcion" [class.opcion--no]="sinAcceso(u)">
+                <input type="checkbox" [checked]="d.destinatarios.includes(u.id)" (change)="alternar(d.destinatarios, u.id)" />
+                <span>{{ u.nombre }}<small>{{ u.estado === 'Activo' ? u.email : 'Inactivo: no lo recibirá' }}</small></span>
+              </label>
+            }
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>2. Qué información incluye</legend>
+          <div class="opciones">
+            @for (c of contenidos; track c.id) {
+              <label class="opcion">
+                <input type="checkbox" [checked]="d.contenido.includes(c.id)" (change)="alternar(d.contenido, c.id)" />
+                <span>{{ c.nombre }}<small>{{ c.ayuda }}</small></span>
+              </label>
+            }
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>3. De quién</legend>
+          <label class="radio"><input type="radio" name="alcance" value="propio" [(ngModel)]="d.alcance" (ngModelChange)="quitarPrevia()" /> Cada uno recibe solo lo suyo</label>
+          <label class="radio"><input type="radio" name="alcance" value="usuarios" [(ngModel)]="d.alcance" (ngModelChange)="quitarPrevia()" /> Lo de las personas que marque</label>
+          @if (d.alcance === 'usuarios') {
+            <div class="opciones opciones--dentro">
+              @for (u of opciones(d.usuarios); track u.id) {
+                <label class="opcion">
+                  <input type="checkbox" [checked]="d.usuarios.includes(u.id)" (change)="alternar(d.usuarios, u.id)" />
+                  <span>{{ u.nombre }}<small>{{ u.rol }}</small></span>
+                </label>
+              }
+            </div>
+          }
+          <label class="radio"><input type="radio" name="alcance" value="seccion" [(ngModel)]="d.alcance" (ngModelChange)="quitarPrevia()" /> Todo lo de una sección, también lo que está sin asignar</label>
+          @if (d.alcance === 'seccion') {
+            <select name="seccion" class="dentro" aria-label="Sección" [(ngModel)]="d.seccion" (ngModelChange)="quitarPrevia()">
+              <option [ngValue]="null" disabled>Elige una sección</option>
+              @for (s of secciones; track s.id) { <option [ngValue]="s.id">{{ s.nombre }}</option> }
+            </select>
+          }
+          <p class="nota">Nadie recibe información de una sección a la que no tiene acceso. Los recordatorios que cada uno se pone a sí mismo solo le llegan a él.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Vista previa</legend>
+          @if (falta) {
+            <p class="nota">{{ falta }}</p>
+          } @else {
+            <select name="previa" aria-label="Ver el email que recibiría" [ngModel]="previaDe" (ngModelChange)="verPrevia($event)">
+              <option value="">Ver lo que recibiría ahora…</option>
+              @for (id of d.destinatarios; track id) { <option [value]="id">{{ nombres([id]) }}</option> }
+            </select>
+            @if (previa; as p) {
+              @if (p.asunto) {
+                <div class="previa">
+                  <strong>{{ p.asunto }}</strong>
+                  <iframe title="Vista previa del email" sandbox="allow-popups" [srcdoc]="p.html"></iframe>
+                </div>
+              } @else {
+                <p class="nota">Ahora mismo no tiene nada pendiente: hoy no lo recibiría.</p>
+              }
+            }
+          }
+        </fieldset>
+      </div>
+
+      <footer>
+        @if (error) { <p class="error" role="alert">{{ error }}</p> }
+        <button type="button" class="boton" (click)="cerrar()">Cancelar</button>
+        <button type="submit" class="boton boton--principal" [disabled]="ocupado || !!falta">{{ esNuevo ? 'Crear informe' : 'Guardar' }}</button>
+      </footer>
+    </form>
+  </div>
+}

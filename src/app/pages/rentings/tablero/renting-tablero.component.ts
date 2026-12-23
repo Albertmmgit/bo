@@ -1,15 +1,25 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, catchError, combineLatest, debounceTime, map, of, switchMap } from 'rxjs';
 import { ActivatedRoute, Router } from '@angular/router';
-import { CdkDragDrop, DragDropModule, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop';
+import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RentingTableroService } from '../services/renting-tablero.service';
 import { Tablero, Columna, Tarjeta, Etiqueta, Prioridad } from '../../carroceria/models/tablero.model';
 import { TarjetaDetalleComponent } from '../../carroceria/tarjeta-detalle/tarjeta-detalle.component';
 import { EtiquetasManagerComponent } from '../../../shared/components/etiquetas-manager/etiquetas-manager.component';
+import { AutomatizacionesComponent } from '../../../shared/components/automatizaciones/automatizaciones.component';
+import { CumpleFiltros, FiltrosTableroComponent } from '../../../shared/components/filtros-tablero/filtros-tablero.component';
 import { EtiquetaService } from '../../../shared/services/etiqueta.service';
 import { TarjetasArchivadasComponent } from '../../../shared/components/tarjetas-archivadas/tarjetas-archivadas.component';
 import { TarjetaArchivadaService } from '../../../shared/services/tarjeta-archivada.service';
+import { TableroSyncService } from '../../../shared/services/tablero-sync.service';
+import { nuevoId } from '../../../shared/utils/nuevo-id';
+import { insertarPorFecha, moverTarjeta } from '../../../shared/utils/mover-tarjeta';
+import { NotificacionService } from '../../../shared/services/notificacion.service';
+import { PlazoComponent } from '../../../shared/components/plazo/plazo.component';
+import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   selector: 'app-renting-tablero',
@@ -20,7 +30,10 @@ import { TarjetaArchivadaService } from '../../../shared/services/tarjeta-archiv
     DragDropModule,
     TarjetaDetalleComponent,
     EtiquetasManagerComponent,
-    TarjetasArchivadasComponent
+    TarjetasArchivadasComponent,
+    PlazoComponent,
+    AutomatizacionesComponent,
+    FiltrosTableroComponent
   ],
   templateUrl: './renting-tablero.component.html',
   styleUrl: './renting-tablero.component.scss'
@@ -31,14 +44,25 @@ export class RentingTableroComponent implements OnInit {
   private rentingService = inject(RentingTableroService);
   private etiquetaService = inject(EtiquetaService);
   private archivadasService = inject(TarjetaArchivadaService);
+  private authService = inject(AuthService);
+  private notificacionService = inject(NotificacionService);
+  private sync = inject(TableroSyncService);
+  private destroyRef = inject(DestroyRef);
 
   tablero: Tablero | undefined;
   tarjetaSeleccionada: Tarjeta | null = null;
   gestorEtiquetasAbierto: boolean = false;
+  automatizacionesAbierto = false;
   modalArchivadasAbierto: boolean = false;
   textoBusqueda: string = '';
+  /** Filtros rápidos activos; null, ninguno. */
+  cumpleFiltros: CumpleFiltros | null = null;
 
   modalCrearColumnaAbierto: boolean = false;
+  /** Columna que se edita; null si se está creando una. */
+  columnaEnEdicion: Columna | null = null;
+  /** Posición elegida para ella, empezando por 1. */
+  posicionColumna = 1;
   nuevoNombreColumna: string = '';
   nuevoColorColumna: string = '#0284c7';
 
@@ -56,6 +80,17 @@ export class RentingTableroComponent implements OnInit {
   ];
 
   private wasDragged = false;
+  private arrastrando = false;
+  private entrada$ = new Subject<void>();
+
+  get puedeEditar(): boolean {
+    return this.authService.puedeEditar('renting');
+  }
+
+  /** El catálogo de etiquetas es común a todas las secciones. */
+  get puedeGestionarEtiquetas(): boolean {
+    return this.authService.esAdminGeneral();
+  }
 
   get totalArchivadas(): number {
     if (!this.tablero) return 0;
@@ -67,13 +102,65 @@ export class RentingTableroComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (id) {
-      this.tablero = this.rentingService.getTableroById(id);
-    }
-    if (!this.tablero) {
-      this.router.navigate(['/rentings']);
-    }
+    this.rentingService
+      .mantenerActualizado(
+        () =>
+          this.tablero && !this.arrastrando
+            ? { tablero: this.tablero, abiertaId: this.tarjetaSeleccionada?.id }
+            : null,
+        this.entrada$
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe();
+
+    combineLatest([this.route.paramMap, this.route.queryParamMap])
+      .pipe(
+        debounceTime(0), // Ruta y query params cambian por separado: esperar a tener ambos
+        switchMap(([params, query]) =>
+          this.rentingService.asegurarCarga().pipe(
+            map(() => ({ id: params.get('id'), tarjetaId: query.get('tarjeta') }))
+          )
+        ),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(({ id, tarjetaId }) => {
+        const tablero = id ? this.rentingService.getTableroById(id) : undefined;
+        if (tablero !== this.tablero) {
+          this.tarjetaSeleccionada = null;
+          this.tablero = tablero;
+          this.entrada$.next();
+        }
+        if (id && tarjetaId) {
+          this.abrirDesdeNotificacion(id, tarjetaId);
+        } else if (!this.tablero) {
+          this.router.navigate(['/rentings']);
+        }
+      });
+  }
+
+  // ── Abrir la tarjeta indicada en la URL (?tarjeta=id) ─────────────────────
+  private abrirDesdeNotificacion(tableroId: string, tarjetaId: string): void {
+    if (this.tarjetaSeleccionada) this.cerrarModal();
+
+    this.rentingService
+      .obtenerTarjetaActualizada(tableroId, tarjetaId)
+      .pipe(
+        catchError(() => of(undefined)),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(tarjeta => {
+        this.tablero = this.rentingService.getTableroById(tableroId);
+        if (tarjeta && this.tablero) {
+          this.sync.abrirTarjeta(tarjeta);
+          this.tarjetaSeleccionada = tarjeta;
+        } else {
+          this.notificacionService.mostrarAviso({
+            texto: 'No se ha podido abrir la tarjeta. Puede que se haya archivado o eliminado.'
+          });
+        }
+        // Limpiar la URL permite volver a abrir la misma notificación
+        this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+      });
   }
 
   // ── Archivar Tarjeta con Check Redondo ────────────────────────────────────
@@ -89,11 +176,10 @@ export class RentingTableroComponent implements OnInit {
 
   getTarjetasFiltradas(columna: Columna): Tarjeta[] {
     const query = this.textoBusqueda.trim().toLowerCase();
-    if (!query) {
-      return columna.tarjetas;
-    }
+    const tarjetas = this.cumpleFiltros ? columna.tarjetas.filter(this.cumpleFiltros) : columna.tarjetas;
+    if (!query) return tarjetas;
 
-    return columna.tarjetas.filter(t => {
+    return tarjetas.filter(t => {
       const coincideEtiqueta = t.etiquetas.some(e => e.texto.toLowerCase().includes(query));
       const coincideTitulo = t.titulo.toLowerCase().includes(query);
       const coincideDesc = t.descripcion?.toLowerCase().includes(query);
@@ -105,45 +191,79 @@ export class RentingTableroComponent implements OnInit {
     this.textoBusqueda = '';
   }
 
-  drop(event: CdkDragDrop<Tarjeta[]>): void {
-    if (event.previousContainer === event.container) {
-      moveItemInArray(event.container.data, event.previousIndex, event.currentIndex);
-    } else {
-      transferArrayItem(
-        event.previousContainer.data,
-        event.container.data,
-        event.previousIndex,
-        event.currentIndex
-      );
-    }
+  drop(event: CdkDragDrop<Tarjeta[], Tarjeta[], Tarjeta>): void {
+    const origen = this.tablero?.columnas.find(c => c.tarjetas === event.previousContainer.data);
+    const destino = this.tablero?.columnas.find(c => c.tarjetas === event.container.data);
+    if (!this.tablero || !origen || !destino || origen === destino) return;
+
+    const tarjeta = event.item.data;
+    moverTarjeta(tarjeta, origen.tarjetas, destino.tarjetas);
+    this.sync.moverTarjeta(this.tablero, tarjeta, origen, destino);
   }
 
   onDragStarted(): void {
     this.wasDragged = true;
+    this.arrastrando = true;
   }
 
   onDragEnded(): void {
+    this.arrastrando = false;
     setTimeout(() => { this.wasDragged = false; }, 80);
   }
 
   abrirModalCrearColumna(): void {
+    this.columnaEnEdicion = null;
     this.nuevoNombreColumna = '';
     this.nuevoColorColumna = '#0284c7';
     this.modalCrearColumnaAbierto = true;
   }
 
-  guardarNuevaColumna(): void {
+  abrirModalEditarColumna(columna: Columna): void {
+    if (!this.tablero) return;
+    this.columnaEnEdicion = columna;
+    this.nuevoNombreColumna = columna.nombre;
+    this.nuevoColorColumna = columna.color;
+    this.posicionColumna = this.tablero.columnas.indexOf(columna) + 1;
+    this.modalCrearColumnaAbierto = true;
+  }
+
+  guardarColumna(): void {
+    if (!this.columnaEnEdicion) {
+      this.guardarNuevaColumna();
+      return;
+    }
+    const nombre = this.nuevoNombreColumna.trim();
+    if (!nombre || !this.tablero) return;
+
+    const columna = this.columnaEnEdicion;
+    if (columna.nombre !== nombre || columna.color !== this.nuevoColorColumna) {
+      columna.nombre = nombre;
+      columna.color = this.nuevoColorColumna;
+      this.sync.actualizarColumna(this.tablero, columna);
+    }
+    this.moverColumna(this.tablero.columnas.indexOf(columna), this.posicionColumna - 1);
+    this.modalCrearColumnaAbierto = false;
+  }
+
+  moverColumna(desde: number, hasta: number): void {
+    if (!this.tablero || desde === hasta) return;
+    moveItemInArray(this.tablero.columnas, desde, hasta);
+    this.sync.ordenarColumnas(this.tablero);
+  }
+
+  private guardarNuevaColumna(): void {
     const nombre = this.nuevoNombreColumna.trim();
     if (!nombre || !this.tablero) return;
 
     const nuevaColumna: Columna = {
-      id: `rcol-${Date.now()}`,
+      id: nuevoId('rcol'),
       nombre,
       color: this.nuevoColorColumna,
       tarjetas: []
     };
 
     this.tablero.columnas.push(nuevaColumna);
+    this.sync.crearColumna(this.tablero, nuevaColumna);
     this.modalCrearColumnaAbierto = false;
   }
 
@@ -156,8 +276,9 @@ export class RentingTableroComponent implements OnInit {
       ? `La columna "${columna.nombre}" contiene ${columna.tarjetas.length} tarjetas. ¿Seguro que deseas eliminarla junto con todas sus tarjetas?`
       : `¿Eliminar la columna "${columna.nombre}"?`;
 
-    if (confirm(confirmMsg)) {
+    if (confirm(`${confirmMsg} También se eliminarán las automatizaciones que la usen.`)) {
       this.tablero.columnas = this.tablero.columnas.filter(c => c.id !== columna.id);
+      this.sync.eliminarColumna(this.tablero, columna.id);
     }
   }
 
@@ -176,33 +297,35 @@ export class RentingTableroComponent implements OnInit {
     if (idx !== -1) {
       this.nuevasEtiquetasSeleccionadas.splice(idx, 1);
     } else {
-      this.nuevasEtiquetasSeleccionadas.push({ ...etq });
+      this.nuevasEtiquetasSeleccionadas.push(etq);
     }
   }
 
   guardarNuevaTarjeta(): void {
     const titulo = this.nuevoTituloTarjeta.trim();
-    if (!titulo || !this.columnaDestinoParaTarjeta) return;
+    if (!titulo || !this.tablero || !this.columnaDestinoParaTarjeta) return;
 
     const nuevaTarjeta: Tarjeta = {
-      id: `rt-${Date.now()}`,
+      id: nuevoId('rt'),
       titulo,
       descripcion: this.nuevaDescTarjeta.trim(),
       descripcionDetalle: this.nuevaDescDetalleTarjeta.trim(),
       prioridad: this.nuevaPrioridadTarjeta,
-      etiquetas: [...this.nuevasEtiquetasSeleccionadas],
+      etiquetas: this.nuevasEtiquetasSeleccionadas.map(e => ({ ...e })),
       comentarios: [],
       fechaCreacion: new Date()
     };
 
-    this.columnaDestinoParaTarjeta.tarjetas.unshift(nuevaTarjeta);
+    insertarPorFecha(this.columnaDestinoParaTarjeta.tarjetas, nuevaTarjeta);
+    this.sync.crearTarjeta(this.tablero, this.columnaDestinoParaTarjeta, nuevaTarjeta);
     this.modalCrearTarjetaAbierto = false;
   }
 
   eliminarTarjetaDirecta(tarjeta: Tarjeta, columna: Columna, event: MouseEvent): void {
     event.stopPropagation();
-    if (confirm(`¿Eliminar la tarjeta "${tarjeta.titulo}"?`)) {
+    if (this.tablero && confirm(`¿Eliminar la tarjeta "${tarjeta.titulo}"?`)) {
       columna.tarjetas = columna.tarjetas.filter(t => t.id !== tarjeta.id);
+      this.sync.eliminarTarjeta(this.tablero, tarjeta.id);
       if (this.tarjetaSeleccionada?.id === tarjeta.id) {
         this.tarjetaSeleccionada = null;
       }
@@ -214,15 +337,25 @@ export class RentingTableroComponent implements OnInit {
     for (const col of this.tablero.columnas) {
       col.tarjetas = col.tarjetas.filter(t => t.id !== tarjetaId);
     }
+    this.sync.eliminarTarjeta(this.tablero, tarjetaId);
     this.tarjetaSeleccionada = null;
   }
 
   abrirTarjeta(tarjeta: Tarjeta): void {
     if (this.wasDragged) return;
+
+    this.sync.abrirTarjeta(tarjeta);
     this.tarjetaSeleccionada = tarjeta;
   }
 
+  guardarTarjeta(tarjeta: Tarjeta | null): void {
+    if (this.tablero && tarjeta && this.puedeEditar) {
+      this.sync.guardarTarjeta(this.tablero, tarjeta);
+    }
+  }
+
   cerrarModal(): void {
+    this.guardarTarjeta(this.tarjetaSeleccionada);
     this.tarjetaSeleccionada = null;
   }
 

@@ -4,10 +4,21 @@
       <h1>⚙️ Administración del Sistema</h1>
       <p class="subtitle">Gestión de accesos, roles de empleados y permisos de usuario</p>
     </div>
-    <button class="btn btn-primary" (click)="abrirCrearUsuario()">
-      + Nuevo Usuario
-    </button>
+    @if (pestana === 'usuarios') {
+      <button class="btn btn-primary" (click)="abrirCrearUsuario()">
+        + Nuevo Usuario
+      </button>
+    }
   </div>
+
+  <nav class="pestanas" role="tablist" aria-label="Administración">
+    <button type="button" role="tab" [class.activa]="pestana === 'usuarios'" [attr.aria-selected]="pestana === 'usuarios'" (click)="pestana = 'usuarios'">👥 Usuarios</button>
+    <button type="button" role="tab" [class.activa]="pestana === 'informes'" [attr.aria-selected]="pestana === 'informes'" (click)="pestana = 'informes'">✉️ Informes diarios</button>
+  </nav>
+
+  @if (pestana === 'informes') {
+    <app-informes-diarios [usuarios]="usuarios" />
+  } @else {
 
   <!-- Barra de filtros -->
   <div class="filter-bar">
@@ -60,6 +71,7 @@
                 <span class="role-pill" [attr.data-role]="u.rol">
                   {{ u.rol }}
                 </span>
+                @if (u.seccion) { <small class="seccion">{{ nombreSeccion(u.seccion) }}</small> }
               </td>
               <td>
                 <button
@@ -76,14 +88,14 @@
               <td class="text-right">
                 <div class="actions-group">
                   <button class="btn-icon" (click)="editarUsuario(u)" title="Editar">✏️</button>
-                  <button class="btn-icon btn-icon--danger" (click)="eliminarUsuario(u.id)" title="Eliminar">🗑️</button>
+                  <button class="btn-icon btn-icon--danger" (click)="eliminarUsuario(u)" title="Eliminar">🗑️</button>
                 </div>
               </td>
             </tr>
           } @empty {
             <tr>
               <td colspan="6" class="empty-state">
-                No se han encontrado usuarios con los filtros indicados.
+                {{ errorCarga ? 'No se han podido cargar los usuarios.' : 'No se han encontrado usuarios con los filtros indicados.' }}
               </td>
             </tr>
           }
@@ -91,6 +103,8 @@
       </table>
     </div>
   </div>
+
+  }
 
   <!-- Modal Crear/Editar Usuario -->
   @if (modalAbierto) {
@@ -116,10 +130,7 @@
             <div class="form-group">
               <label>Rol Asignado</label>
               <select [(ngModel)]="usuarioEdicion.rol">
-                <option value="Administrador">Administrador</option>
-                <option value="Gestor de Taller">Gestor de Taller</option>
-                <option value="Mecánico">Mecánico</option>
-                <option value="Atención Cliente">Atención Cliente</option>
+                @for (r of rolesUsuario; track r) { <option [value]="r">{{ r }}</option> }
               </select>
             </div>
 
@@ -131,11 +142,24 @@
               </select>
             </div>
           </div>
+
+          @if (usuarioEdicion.rol !== 'Administrador general') {
+            <div class="form-group">
+              <label for="usuario-seccion">Sección</label>
+              <select id="usuario-seccion" [(ngModel)]="usuarioEdicion.seccion">
+                <option [ngValue]="null" disabled>Elige una sección</option>
+                @for (s of secciones; track s.id) { <option [ngValue]="s.id">{{ s.nombre }}</option> }
+              </select>
+            </div>
+          }
+
+          <p class="ayuda-rol">{{ ayudaRol[usuarioEdicion.rol!] }}</p>
+          @if (error) { <p class="error-form" role="alert">{{ error }}</p> }
         </div>
 
         <div class="modal-footer">
           <button class="btn btn-secondary" (click)="modalAbierto = false">Cancelar</button>
-          <button class="btn btn-primary" (click)="guardarUsuario()" [disabled]="!usuarioEdicion.nombre || !usuarioEdicion.email">
+          <button class="btn btn-primary" (click)="guardarUsuario()" [disabled]="!puedeGuardar">
             {{ modoEdicion ? 'Guardar Cambios' : 'Crear Usuario' }}
           </button>
         </div>

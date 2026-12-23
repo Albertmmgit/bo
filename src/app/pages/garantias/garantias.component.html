@@ -1,147 +1,529 @@
 <div class="garantias-page">
 
-  <!-- BARRA SUPERIOR FIJA / STICKY -->
+  <!-- ════════════════ BARRA SUPERIOR ════════════════ -->
   <header class="garantias-topbar">
     <div class="topbar-left">
       <div class="title-with-badge">
-        <h1>🛡️ Expedientes de Garantías</h1>
-        <span class="badge-count">{{ expedientes.length }} registros</span>
+        <h1>🛡️ Garantías</h1>
+        <span class="badge-count">{{ expedientes.length }} sin enviar</span>
+        <span class="badge-count badge-count--inc">{{ incidencias.length }} incidencias</span>
       </div>
-      <p class="subtitle">Edición en línea de expedientes técnicos y reclamaciones de garantía</p>
+      <p class="subtitle">Gestión de reclamaciones, seguimiento técnico, control de incidencias y auditoría de talleres</p>
     </div>
-
     <div class="topbar-right">
-      <button class="btn btn-secondary" (click)="agregarFila()">
-        + Añadir Expediente
-      </button>
-      <button class="btn btn-primary" (click)="enviar()">
-        <span>📤</span> Enviar Cambios
-      </button>
+      @if (puedeEditar) {
+      <a class="btn btn-secondary" routerLink="/informes" [queryParams]="{ informe: 'garantias', vista: pestanaActiva === 'incidencias' ? 'incidencias' : null }">📊 Ver informe</a>
+      }
+      @if (pestanaActiva === 'registro' && puedeEditar) {
+        <input #archivoExcel type="file" accept=".xlsx,.xls" hidden (change)="importarExcel(archivoExcel)" />
+        <button class="btn btn-primary" (click)="archivoExcel.click()" [disabled]="importando || cargandoExpedientes || errorExpedientes">
+          📥 {{ importando ? 'Cargando…' : 'Cargar Excel' }}
+        </button>
+      }
+      @if (pestanaActiva === 'expedientes') {
+        <button class="btn btn-secondary" (click)="agregarFila()">+ Añadir Expediente</button>
+        @if (carpetaDestino.compatible) {
+          <button class="btn btn-secondary" (click)="elegirCarpeta()" title="Carpeta donde se guardan los Excel">
+            📁 {{ carpetaDestino.nombre() ?? 'Elegir carpeta' }}
+          </button>
+        }
+        <button class="btn btn-primary" (click)="enviar()" [disabled]="enviando || cargandoExpedientes || errorExpedientes">
+          <span>📤</span> {{ enviando ? 'Enviando…' : 'Enviar Cambios' }}
+          @if (marcados.size > 0) { ({{ marcados.size }}) }
+        </button>
+      }
+      @if (pestanaActiva === 'incidencias') {
+        <button class="btn btn-secondary" (click)="filtroIncidenciasEstado = 'caducadas'">⚠️ Ver Caducadas ({{ incidenciasCaducadasCount }})</button>
+      }
     </div>
   </header>
 
-  <!-- CONTENEDOR DE LA TABLA EDITABLE -->
-  <main class="table-container">
-    <div class="table-wrapper">
-      <table class="editable-table">
-        <thead>
-          <tr>
-            <th class="col-expediente">Nº Expediente</th>
-            <th class="col-matricula">Matrícula</th>
-            <th class="col-vehiculo">Marca y Modelo</th>
-            <th class="col-cliente">Cliente</th>
-            <th class="col-averia">Tipo Avería</th>
-            <th class="col-estado">Estado</th>
-            <th class="col-coste">Coste Est. (€)</th>
-            <th class="col-fecha">Fecha Apertura</th>
-            <th class="col-obs">Observaciones</th>
-            <th class="col-actions"></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (item of expedientes; track item.expediente; let i = $index) {
-            <tr>
-              <!-- Columna 1: No editable -->
-              <td class="cell-readonly">
-                <span class="expediente-pill">{{ item.expediente }}</span>
-              </td>
+  <!-- ════════════════ PESTAÑAS DE NAVEGACIÓN ════════════════ -->
+  <nav class="garantias-tabs" role="tablist">
+    <button
+      type="button" role="tab"
+      class="gtab"
+      [class.active]="pestanaActiva === 'registro'"
+      (click)="seleccionarPestana('registro')"
+    >
+      📋 Registro
+      <span class="gtab-badge">{{ registros.length }}</span>
+    </button>
+    <button
+      type="button" role="tab"
+      class="gtab"
+      [class.active]="pestanaActiva === 'incidencias'"
+      (click)="seleccionarPestana('incidencias')"
+    >
+      ⚠️ Incidencias
+      <span class="gtab-badge gtab-badge--warning">{{ incidencias.length }}</span>
+    </button>
+    @if (puedeEditar) {
+    <button
+      type="button" role="tab"
+      class="gtab"
+      [class.active]="pestanaActiva === 'expedientes'"
+      (click)="seleccionarPestana('expedientes')"
+    >
+      🗂️ Expedientes
+      <span class="gtab-badge">{{ expedientes.length }}</span>
+    </button>
+    }
+  </nav>
 
-              <!-- Columnas editables -->
-              <td class="cell-editable">
-                <input
-                  type="text"
-                  [(ngModel)]="item.matricula"
-                  placeholder="0000-XXX"
-                  class="input-table input-matricula"
-                />
-              </td>
-
-              <td class="cell-editable">
-                <input
-                  type="text"
-                  [(ngModel)]="item.marcaModelo"
-                  placeholder="Ej. Audi A3"
-                  class="input-table"
-                />
-              </td>
-
-              <td class="cell-editable">
-                <input
-                  type="text"
-                  [(ngModel)]="item.cliente"
-                  placeholder="Nombre cliente"
-                  class="input-table"
-                />
-              </td>
-
-              <td class="cell-editable">
-                <input
-                  type="text"
-                  [(ngModel)]="item.tipoAveria"
-                  placeholder="Descripción de la avería"
-                  class="input-table"
-                />
-              </td>
-
-              <td class="cell-editable">
-                <select
-                  [(ngModel)]="item.estado"
-                  class="select-table"
-                  [attr.data-estado]="item.estado"
-                >
-                  @for (st of estadosDisponibles; track st) {
-                    <option [value]="st">{{ st }}</option>
-                  }
-                </select>
-              </td>
-
-              <td class="cell-editable">
-                <input
-                  type="number"
-                  [(ngModel)]="item.costeEstimado"
-                  step="0.01"
-                  class="input-table text-right font-mono"
-                />
-              </td>
-
-              <td class="cell-editable">
-                <input
-                  type="date"
-                  [(ngModel)]="item.fechaApertura"
-                  class="input-table"
-                />
-              </td>
-
-              <td class="cell-editable">
-                <input
-                  type="text"
-                  [(ngModel)]="item.observaciones"
-                  placeholder="Notas adicionales..."
-                  class="input-table"
-                />
-              </td>
-
-              <td class="cell-actions">
-                <button
-                  class="btn-delete"
-                  (click)="eliminarFila(i)"
-                  title="Eliminar fila"
-                >
-                  🗑️
-                </button>
-              </td>
-            </tr>
+  <!-- ════════════════ VISTA 1: REGISTRO (tabla hoja de cálculo) ════════════════ -->
+  @if (pestanaActiva === 'registro') {
+    <main class="registro-body">
+      <div class="registro-toolbar">
+        <div class="reg-search-box">
+          <span class="reg-search-icon">🔍</span>
+          <input
+            type="text"
+            placeholder="Buscar por matrícula, Ref. O/E, descripción, estado..."
+            [(ngModel)]="filtroRegistro"
+            class="reg-search-input"
+          />
+          @if (filtroRegistro) {
+            <button class="reg-clear-btn" (click)="filtroRegistro = ''">✕</button>
           }
-        </tbody>
-      </table>
-    </div>
-  </main>
+        </div>
+        <span class="reg-meta">{{ registrosFiltradosTabla.length }} de {{ registros.length }} registros</span>
+      </div>
 
-  <!-- NOTIFICACIÓN TOAST TRAS ENVIAR -->
+      <div class="registro-table-wrapper">
+        <table class="registro-table">
+          <thead>
+            <tr>
+              <th class="th-ref">Nº Expediente</th>
+              <th class="th-estado">Envío</th>
+              <th class="th-date">Fecha Apertura</th>
+              <th class="th-date">Fecha Entrega</th>
+              <th class="th-taller">Taller</th>
+              <th class="th-mat">Matrícula</th>
+              <th class="th-ref">Ref. O/E</th>
+              <th class="th-num">Nº Caso</th>
+              <th class="th-ref">Ref. G/W</th>
+              <th class="th-desc">Descripción</th>
+              <th class="th-date">Fecha Rep.</th>
+              <th class="th-estado">Estado</th>
+              <th class="th-estado">Estado Proceso</th>
+              <th class="th-fotos">Faltas Fotos/Vídeos</th>
+              <th class="th-motivo">Motivo</th>
+              <th class="th-obs">Observaciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of registrosFiltradosTabla; track r.expediente) {
+              <tr>
+                <td class="td-mono">{{ r.expediente }}</td>
+                <td class="td-center">
+                  <span
+                    class="reg-status"
+                    [class.rst-aprobado]="r.estadoEnvio === 'ENVIADO'"
+                    [class.rst-pendiente]="r.estadoEnvio === 'PENDIENTE'"
+                    [class.rst-revision]="r.estadoEnvio === 'MANUAL'"
+                    [title]="r.fechaEnvio ? (r.fechaEnvio | date: 'dd/MM/yyyy HH:mm') : ''"
+                  >{{ etiquetasEnvio[r.estadoEnvio] }}</span>
+                  @if (puedeEditar && r.estadoEnvio !== 'PENDIENTE') {
+                    <button type="button" class="btn-devolver" (click)="devolverAExpedientes(r)" title="Devolver a Expedientes para enviarlo de nuevo" [attr.aria-label]="'Devolver ' + r.expediente + ' a Expedientes'">↩</button>
+                  }
+                </td>
+                <td class="td-mono">{{ formatFecha(r.fechaApertura) }}</td>
+                <td class="td-mono">{{ formatFecha(r.fechaEntrega) }}</td>
+                <td class="td-center">
+                  @if (r.taller) { <span class="taller-chip">{{ r.taller }}</span> } @else { <span class="td-empty">—</span> }
+                </td>
+                <td class="td-mat">{{ r.matricula }}</td>
+                <td class="td-mono">{{ r.refOE || '—' }}</td>
+                <td class="td-center">{{ r.numeroCaso || '—' }}</td>
+                <td class="td-center">{{ r.refGW || '—' }}</td>
+                <td class="td-desc">{{ r.tipoAveria }}</td>
+                <td class="td-mono">{{ formatFecha(r.fechaReparacion) }}</td>
+                <td class="td-center">
+                  <span
+                    class="reg-status"
+                    [class.rst-aprobado]="r.estado === 'Aprobada'"
+                    [class.rst-pendiente]="r.estado === 'Pendiente Piezas'"
+                    [class.rst-rechazado]="r.estado === 'Rechazada'"
+                    [class.rst-procesado]="r.estado === 'Completada'"
+                    [class.rst-revision]="r.estado === 'En Revisión'"
+                  >{{ r.estado }}</span>
+                </td>
+                <td class="td-center">
+                  @if (r.estadoProceso) {
+                    <span
+                      class="reg-status reg-status--sm"
+                      [class.rst-procesado]="r.estadoProceso === 'PROCESADO'"
+                      [class.rst-pendiente]="r.estadoProceso === 'PENDIENTE'"
+                      [class.rst-aprobado]="r.estadoProceso === 'FACTURADO'"
+                      [class.rst-revision]="r.estadoProceso === 'CERRADO'"
+                    >{{ r.estadoProceso }}</span>
+                  } @else {
+                    <span class="td-empty">—</span>
+                  }
+                </td>
+                <td class="td-fotos">
+                  @if (r.faltasFotos) {
+                    <span class="fotos-warning" title="{{ r.faltasFotos }}">⚠️ Faltan fotos</span>
+                  } @else {
+                    <span class="fotos-ok">✅</span>
+                  }
+                </td>
+                <td class="td-motivo">{{ r.motivo || '—' }}</td>
+                <td class="td-obs">{{ r.observaciones || '—' }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="16" class="reg-empty">
+                  @if (cargandoExpedientes) {
+                    Cargando registro…
+                  } @else if (errorExpedientes) {
+                    No se ha podido cargar el registro.
+                    <button class="btn btn-secondary" (click)="cargarExpedientes()">Reintentar</button>
+                  } @else if (filtroRegistro) {
+                    No se encontraron registros con el criterio de búsqueda.
+                  } @else {
+                    El registro está vacío. Carga un Excel para empezar.
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </main>
+  }
+
+  <!-- ════════════════ VISTA 2: INCIDENCIAS (tabla según hoja Excel) ════════════════ -->
+  @if (pestanaActiva === 'incidencias') {
+    <main class="registro-body">
+      <!-- Toolbar de Incidencias -->
+      <div class="registro-toolbar inc-toolbar">
+        <div class="reg-search-box">
+          <span class="reg-search-icon">🔍</span>
+          <input
+            type="text"
+            placeholder="Buscar por O/R, tipo de incidencia, taller, comentarios..."
+            [(ngModel)]="filtroIncidenciasTexto"
+            class="reg-search-input"
+          />
+          @if (filtroIncidenciasTexto) {
+            <button class="reg-clear-btn" (click)="filtroIncidenciasTexto = ''">✕</button>
+          }
+        </div>
+
+        <!-- Filtros rápidos -->
+        <div class="inc-filter-chips">
+          <div class="chip-group">
+            <span class="chip-label">Taller:</span>
+            <select [(ngModel)]="filtroIncidenciasTaller" class="inc-select">
+              <option value="todos">Todos los talleres</option>
+              <option value="510">Taller 510</option>
+              <option value="501">Taller 501</option>
+              <option value="B01">Taller B01</option>
+            </select>
+          </div>
+
+          <div class="chip-group">
+            <span class="chip-label">Tipo:</span>
+            <select [(ngModel)]="filtroIncidenciasTipo" class="inc-select">
+              <option value="todos">Todos (C y W)</option>
+              <option value="C">C - Campaña</option>
+              <option value="W">W - Garantía Mecánica</option>
+            </select>
+          </div>
+
+          <div class="chip-group">
+            <span class="chip-label">Estado:</span>
+            <select [(ngModel)]="filtroIncidenciasEstado" class="inc-select">
+              <option value="todos">Todos los estados</option>
+              <option value="pendientes">Pendientes</option>
+              <option value="resueltas">Resueltas</option>
+              <option value="caducadas">⚠️ Caducadas</option>
+              <option value="anuladas">Anuladas / Cerradas</option>
+            </select>
+          </div>
+        </div>
+
+        <span class="reg-meta">{{ incidenciasFiltradasTabla.length }} de {{ incidencias.length }} incidencias</span>
+      </div>
+
+      <!-- Tabla interactiva -->
+      <div class="registro-table-wrapper">
+        <table class="registro-table incidencias-table">
+          <thead>
+            <tr>
+              <th class="th-ref">Expediente</th>
+              <th>Fecha</th>
+              <th>TALLER</th>
+              <th>TIPO</th>
+              <th>O/R</th>
+              <th>INCIDENCIA</th>
+              <th>COMUNICACIÓN</th>
+              <th>LIST</th>
+              <th>FECHA RESOLUCIÓN</th>
+              <th>ESTADO CAMPAÑA</th>
+              <th>ESTADO GARANTÍA MECÁNICA</th>
+              <th>ÚLTIMO FICHAJE</th>
+              <th>ESTADO</th>
+              <th class="th-obs">Observaciones</th>
+              <th>Comentarios</th>
+              <th>TIEMPO DESDE NOTIFICACIÓN</th>
+              <th>PLAZO</th>
+              <th>INCIDENCIA COMUNICADA</th>
+              <th>CADUCADA</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (inc of incidenciasFiltradasTabla; track inc.id) {
+              <tr [class.row-caducada]="inc.caducada">
+                <td class="td-mono">{{ inc.expediente || '—' }}</td>
+
+                <!-- 1. FECHA -->
+                <td class="td-mono">{{ formatFecha(inc.fecha) }}</td>
+
+                <!-- 2. TALLER -->
+                <td class="td-center">
+                  @if (inc.taller) { <span class="taller-chip">{{ inc.taller }}</span> } @else { <span class="td-empty">—</span> }
+                </td>
+
+                <!-- 3. TIPO (C o W) -->
+                <td class="td-center">
+                  <span class="tipo-tag" [class.tipo-tag--c]="inc.tipo === 'C'" [class.tipo-tag--w]="inc.tipo === 'W'">
+                    {{ inc.tipo }}
+                  </span>
+                </td>
+
+                <!-- 4. O/R -->
+                <td class="td-mat">{{ inc.or || '—' }}</td>
+
+                <!-- 5. INCIDENCIA -->
+                <td class="td-incidencia">{{ inc.incidencia }}</td>
+
+                <!-- 6. COMUNICACIÓN -->
+                <td class="td-mono">{{ inc.comunicacion || '—' }}</td>
+
+                <!-- 7. LIST (check) -->
+                <td class="td-center">
+                  <span class="check-icon" [class.check-icon--si]="inc.list" [attr.aria-label]="inc.list ? 'Sí' : 'No'">{{ inc.list ? '✓' : '—' }}</span>
+                </td>
+
+                <!-- 8. FECHA RESOLUCIÓN -->
+                <td class="td-mono">{{ formatFecha(inc.fechaResolucion) }}</td>
+
+                <!-- 9. ESTADO CAMPAÑA -->
+                <td class="td-center">
+                  @if (inc.estadoCampana) {
+                    <span
+                      class="reg-status"
+                      [class.rst-aprobado]="inc.estadoCampana === 'RESUELTA'"
+                      [class.rst-anulado]="inc.estadoCampana.includes('ANULADA')"
+                      [class.rst-pendiente]="inc.estadoCampana === 'PENDIENTE'"
+                    >
+                      {{ inc.estadoCampana }}
+                    </span>
+                  } @else {
+                    <span class="td-empty">—</span>
+                  }
+                </td>
+
+                <!-- 10. ESTADO GARANTÍA MECÁNICA -->
+                <td class="td-center">{{ inc.estadoGarantiaMecanica || '—' }}</td>
+
+                <!-- 11. ÚLTIMO FICHAJE -->
+                <td class="td-mono">{{ formatFecha(inc.ultimoFichaje) }}</td>
+
+                <!-- 12. ESTADO  -->
+                <td class="td-center">
+                  @if (inc.estado) {
+                    <span
+                      class="reg-status"
+                      [class.rst-aprobado]="inc.estado === 'RESUELTA'"
+                      [class.rst-anulado]="inc.estado.includes('ANULADA')"
+                      [class.rst-pendiente]="inc.estado === 'PENDIENTE'"
+                    >
+                      {{ inc.estado }}
+                    </span>
+                  } @else {
+                    <span class="td-empty">—</span>
+                  }
+                  @if (inc.estado === 'PENDIENTE' && inc.avisoResuelta) {
+                    <small class="aviso-resuelta">✅ {{ inc.avisoResuelta.nombre }}: ya está resuelta</small>
+                  }
+                </td>
+
+                <!-- 13. OBSERVACIONES Y COMENTARIOS -->
+                <td class="td-obs">{{ inc.observaciones || '—' }}</td>
+                <td class="td-center">
+                  <button type="button" class="btn-incidencia" (click)="incidenciaAbierta = inc" [attr.aria-label]="'Abrir incidencia y comentarios de ' + (inc.expediente || inc.or)">
+                    💬 {{ inc.comentarios.length }}
+                  </button>
+                </td>
+
+                <!-- 14. TIEMPO DESDE NOTIFICACIÓN -->
+                <td class="td-center">
+                  <span
+                    class="dias-badge"
+                    [class.dias-alert]="inc.tiempoDesdeNotificacion > 20"
+                    [class.dias-warn]="inc.tiempoDesdeNotificacion > 10 && inc.tiempoDesdeNotificacion <= 20"
+                  >
+                    {{ inc.tiempoDesdeNotificacion }}
+                  </span>
+                </td>
+
+                <!-- PLAZO -->
+                <td class="td-center">
+                  @if (inc.estado === 'PENDIENTE' && inc.fechaLimite) {
+                    <app-plazo [fecha]="inc.fechaLimite" />
+                  } @else {
+                    <span class="td-empty">—</span>
+                  }
+                </td>
+
+                <!-- 15. INCIDENCIA COMUNICADA -->
+                <td class="td-center">
+                  <span class="check-icon" [class.check-icon--si]="inc.incidenciaComunicada" [attr.aria-label]="inc.incidenciaComunicada ? 'Sí' : 'No'">{{ inc.incidenciaComunicada ? '✓' : '—' }}</span>
+                </td>
+
+                <!-- 16. CADUCADA (Badge rosa si aplica) -->
+                <td class="td-center">
+                  @if (inc.caducada) {
+                    <span class="reg-status rst-rechazado">Caducada</span>
+                  } @else {
+                    <span class="td-empty">—</span>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="19" class="reg-empty">
+                  @if (cargandoIncidencias) {
+                    Cargando incidencias…
+                  } @else if (errorIncidencias) {
+                    No se han podido cargar las incidencias.
+                    <button class="btn btn-secondary" (click)="cargarIncidencias()">Reintentar</button>
+                  } @else {
+                    No se encontraron incidencias con los filtros aplicados.
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </main>
+  }
+
+  <!-- ════════════════ VISTA 3: EXPEDIENTES (tabla editable original) ════════════════ -->
+  @if (pestanaActiva === 'expedientes') {
+    <main class="table-container">
+      <div class="table-wrapper">
+        <table class="editable-table">
+          <thead>
+            <tr>
+              <th class="col-check">
+                <input
+                  type="checkbox"
+                  class="check-envio"
+                  aria-label="Marcar todos los expedientes para enviar"
+                  title="Marcar todos"
+                  [checked]="todosMarcados"
+                  [indeterminate]="marcados.size > 0 && !todosMarcados"
+                  [disabled]="!expedientes.length"
+                  (change)="alternarTodos()"
+                />
+              </th>
+              <th class="col-expediente">Nº Expediente</th>
+              <th class="col-matricula">Matrícula</th>
+              <th class="col-vehiculo">Marca y Modelo</th>
+              <th class="col-cliente">Cliente</th>
+              <th class="col-averia">Tipo Avería</th>
+              <th class="col-estado">Estado</th>
+              <th class="col-incidencia">Incidencia</th>
+              <th class="col-coste">Coste Est. (€)</th>
+              <th class="col-fecha">Fecha Apertura</th>
+              <th class="col-obs">Observaciones</th>
+              <th class="col-actions"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of expedientes; track item.expediente) {
+              <tr [class.fila-marcada]="marcados.has(item.expediente)">
+                <td class="cell-check">
+                  <input
+                    type="checkbox"
+                    class="check-envio"
+                    [attr.aria-label]="'Marcar ' + item.expediente + ' para enviar'"
+                    [checked]="marcados.has(item.expediente)"
+                    (change)="alternarMarcado(item.expediente)"
+                  />
+                </td>
+                <td class="cell-readonly"><span class="expediente-pill">{{ item.expediente }}</span></td>
+                <td class="cell-editable"><input type="text" [(ngModel)]="item.matricula" placeholder="0000-XXX" class="input-table input-matricula" /></td>
+                <td class="cell-editable"><input type="text" [(ngModel)]="item.marcaModelo" placeholder="Ej. Audi A3" class="input-table" /></td>
+                <td class="cell-editable"><input type="text" [(ngModel)]="item.cliente" placeholder="Nombre cliente" class="input-table" /></td>
+                <td class="cell-editable"><input type="text" [(ngModel)]="item.tipoAveria" placeholder="Descripción de la avería" class="input-table" /></td>
+                <td class="cell-editable">
+                  <select [(ngModel)]="item.estado" class="select-table" [attr.data-estado]="item.estado">
+                    @for (st of estadosDisponibles; track st) {
+                      <option [value]="st">{{ st }}</option>
+                    }
+                  </select>
+                </td>
+                <td class="cell-editable">
+                  @if (incidenciaPorExpediente.get(item.expediente); as inc) {
+                    <button type="button" class="btn-incidencia btn-incidencia--activa" (click)="incidenciaAbierta = inc" title="Ver incidencia y comentarios">
+                      ⚠️ {{ inc.incidencia }}
+                      @if (inc.comentarios.length) { <span>💬 {{ inc.comentarios.length }}</span> }
+                    </button>
+                  } @else {
+                    <select #selIncidencia class="select-table" [disabled]="cargandoIncidencias || errorIncidencias" [attr.aria-label]="'Anotar incidencia en ' + item.expediente" (change)="anotarIncidencia(item, selIncidencia)">
+                      <option value="">Sin incidencia</option>
+                      @for (m of motivosIncidencia; track m) {
+                        <option [value]="m">{{ m }}</option>
+                      }
+                    </select>
+                  }
+                </td>
+                <td class="cell-editable"><input type="number" [(ngModel)]="item.costeEstimado" step="0.01" class="input-table text-right font-mono" /></td>
+                <td class="cell-editable"><input type="date" [(ngModel)]="item.fechaApertura" class="input-table" /></td>
+                <td class="cell-editable"><input type="text" [(ngModel)]="item.observaciones" placeholder="Notas adicionales..." class="input-table" /></td>
+                <td class="cell-actions">
+                  <button class="btn-delete" (click)="completarManualmente(item)" title="Quitar de Expedientes: se completa a mano en el CRM (sigue en Registro)">🗑️</button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="12" class="reg-empty">
+                  @if (cargandoExpedientes) {
+                    Cargando expedientes…
+                  } @else if (errorExpedientes) {
+                    No se han podido cargar los expedientes.
+                    <button class="btn btn-secondary" (click)="cargarExpedientes()">Reintentar</button>
+                  } @else {
+                    No hay expedientes pendientes de enviar.
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </main>
+  }
+
+  @if (incidenciaAbierta; as inc) {
+    <app-incidencia-detalle
+      [incidencia]="inc"
+      [soloLectura]="!puedeEditar"
+      (guardada)="incidenciaGuardada($event)"
+      (cerrar)="cerrarIncidencia()"
+    />
+  }
+
+  <!-- Toast -->
   @if (toastVisible) {
-    <div class="toast-notification">
-      {{ mensajeToast }}
-    </div>
+    <div class="toast-notification">{{ mensajeToast }}</div>
   }
 
 </div>

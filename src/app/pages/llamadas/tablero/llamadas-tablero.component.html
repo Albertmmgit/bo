@@ -1,0 +1,690 @@
+@if (tablero) {
+  <div class="llamadas-tablero-view">
+
+    <!-- CABECERA DEL TABLERO -->
+    <div class="tablero-header">
+      <div class="header-left">
+        <button class="btn-back" (click)="volver()">← Volver a Llamadas</button>
+        <div class="tablero-header__info">
+          <span class="tablero-header__icono">{{ tablero.icono }}</span>
+          <div>
+            <div class="title-row">
+              <h1 class="tablero-header__titulo">{{ tablero.nombre }}</h1>
+              <span class="taller-code-pill">Taller {{ tablero.tallerCodigo }}</span>
+            </div>
+            <p class="tablero-header__desc">{{ tablero.descripcion }}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <!-- Barra de búsqueda limpia -->
+        <div class="search-field">
+          <span class="search-field__icon">🔍</span>
+          <input
+            type="text"
+            placeholder="Buscar por cliente, teléfono, matrícula, motivo..."
+            [(ngModel)]="textoBusqueda"
+          />
+          @if (textoBusqueda) {
+            <button class="search-field__clear" (click)="limpiarBusqueda()">✕</button>
+          }
+        </div>
+
+        <button class="btn-excel-action" (click)="abrirModalImportarExcel()" title="Cargar tarjetas masivamente desde Excel o CSV">
+          <span>📊</span> Cargar con Excel
+        </button>
+
+        <button class="btn-primary-action" (click)="abrirModalCrearLlamada()">
+          <span>📞+</span> Nueva Llamada
+        </button>
+
+        <button class="btn-secondary-action" (click)="abrirModalCrearColumna()">
+          <span>+</span> Nueva Columna
+        </button>
+      </div>
+    </div>
+
+    <!-- BARRA DE FILTROS RÁPIDOS Y RESUMEN -->
+    <div class="tablero-subbar">
+      <div class="quick-filters">
+        <span class="filter-lbl">Filtros:</span>
+        <button
+          type="button"
+          class="qpill"
+          [class.active]="filtroRapido === 'todas'"
+          (click)="setFiltroRapido('todas')"
+        >
+          Todas ({{ totalLlamadas }})
+        </button>
+        <button
+          type="button"
+          class="qpill qpill--urgent"
+          [class.active]="filtroRapido === 'urgentes'"
+          (click)="setFiltroRapido('urgentes')"
+        >
+          🔥 Urgentes ({{ totalUrgentes }})
+        </button>
+        <button
+          type="button"
+          class="qpill"
+          [class.active]="filtroRapido === 'entrantes'"
+          (click)="setFiltroRapido('entrantes')"
+        >
+          📥 Entrantes
+        </button>
+        <button
+          type="button"
+          class="qpill"
+          [class.active]="filtroRapido === 'salientes'"
+          (click)="setFiltroRapido('salientes')"
+        >
+          📤 Salientes
+        </button>
+      </div>
+
+      <div class="metrics-pill">
+        <span class="metric-item"><strong>{{ totalPendientes }}</strong> pendientes de atención</span>
+        <span class="metric-dot">·</span>
+        <span class="metric-item"><strong>{{ totalUrgentes }}</strong> prioritarias</span>
+      </div>
+    </div>
+
+    <!-- COLUMNAS KANBAN -->
+    <div class="tablero-body">
+      <div class="columnas-wrapper" cdkDropListGroup>
+
+        @for (columna of tablero.columnas; track columna.id) {
+          <div class="columna">
+
+            <!-- Cabecera de Columna -->
+            <div class="columna__header" [style.border-top-color]="columna.color">
+              <div class="header-title-wrap">
+                @if (columna.icono) {
+                  <span class="col-icon">{{ columna.icono }}</span>
+                }
+                <span class="columna__nombre">{{ columna.nombre }}</span>
+                <span class="columna__count" [style.background]="columna.color">
+                  {{ getTarjetasFiltradas(columna).length }}
+                </span>
+              </div>
+              <div class="columna__actions">
+                <button
+                  class="btn-col-action btn-add-card"
+                  (click)="abrirModalCrearLlamada(columna)"
+                  title="Registrar llamada en esta columna"
+                >
+                  +
+                </button>
+                <button
+                  class="btn-col-action btn-delete-col"
+                  (click)="eliminarColumna(columna, $event)"
+                  title="Eliminar columna"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            <!-- Cuerpo de Columna (Drop List) -->
+            <div
+              class="columna__body"
+              cdkDropList
+              [id]="columna.id"
+              [cdkDropListData]="columna.tarjetas"
+              (cdkDropListDropped)="drop($event)"
+            >
+              @for (tarjeta of getTarjetasFiltradas(columna); track tarjeta.id) {
+                <div
+                  cdkDrag
+                  [cdkDragData]="tarjeta"
+                  (cdkDragStarted)="onDragStarted()"
+                  (cdkDragEnded)="onDragEnded()"
+                >
+                  <ng-template cdkDragPlaceholder>
+                    <div class="tarjeta-placeholder"></div>
+                  </ng-template>
+
+                  <!-- NUEVA TARJETA DE LLAMADA -->
+                  <app-tarjeta-llamada
+                    [llamada]="tarjeta"
+                    [columnaColor]="columna.color"
+                    (llamadaClick)="abrirDetalleTarjeta(tarjeta)"
+                    (checkClick)="onMarcarCheck(tarjeta)"
+                    (eliminarClick)="onEliminarTarjeta(tarjeta)"
+                  ></app-tarjeta-llamada>
+                </div>
+              }
+
+              @if (getTarjetasFiltradas(columna).length === 0) {
+                <div class="columna__vacia">
+                  {{ textoBusqueda ? 'Sin coincidencias' : 'Sin llamadas en esta etapa' }}
+                </div>
+              }
+            </div>
+
+            <!-- Botón inferior para añadir rápido -->
+            <div class="columna__footer">
+              <button class="btn-add-card-bottom" (click)="abrirModalCrearLlamada(columna)">
+                + Registrar llamada
+              </button>
+            </div>
+
+          </div>
+        }
+
+        <!-- Botón para añadir columna nueva -->
+        <div class="add-col-placeholder" (click)="abrirModalCrearColumna()">
+          <span>+ Añadir otra columna</span>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+}
+
+<!-- ════════════ MODAL REGISTRAR NUEVA LLAMADA ════════════ -->
+@if (modalCrearLlamadaAbierto) {
+  <div class="modal-backdrop" (click)="modalCrearLlamadaAbierto = false">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-header-title">
+          <span class="modal-icon">📞</span>
+          <h3>Registrar Nueva Llamada de Taller</h3>
+        </div>
+        <button class="btn-close-modal" (click)="modalCrearLlamadaAbierto = false">✕</button>
+      </div>
+
+      <div class="modal-body form-grid">
+        <!-- Tipo de llamada & Prioridad -->
+        <div class="form-row form-row--2col">
+          <div class="form-group">
+            <label>Tipo de Llamada *</label>
+            <div class="segmented-control">
+              <button
+                type="button"
+                [class.active]="nuevoTipo === 'entrante'"
+                (click)="nuevoTipo = 'entrante'"
+              >
+                📥 Entrante (Cliente llama)
+              </button>
+              <button
+                type="button"
+                [class.active]="nuevoTipo === 'saliente'"
+                (click)="nuevoTipo = 'saliente'"
+              >
+                📤 Saliente (Taller llama)
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Prioridad *</label>
+            <select [(ngModel)]="nuevaPrioridad" class="form-input">
+              <option value="urgente">🔥 Urgente (Atender ya)</option>
+              <option value="alta">⚠️ Alta (Hoy sin falta)</option>
+              <option value="media">→ Media (Estándar)</option>
+              <option value="normal">✓ Normal</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Contacto del Cliente -->
+        <div class="form-section-title">👤 Datos de Contacto</div>
+        <div class="form-row form-row--2col">
+          <div class="form-group">
+            <label>Nombre del Cliente *</label>
+            <input
+              type="text"
+              placeholder="Ej: David Navarro Sanz"
+              [(ngModel)]="nuevoClienteNombre"
+              class="form-input"
+            />
+          </div>
+
+          <div class="form-group">
+            <label>Teléfono de Contacto *</label>
+            <input
+              type="tel"
+              placeholder="Ej: +34 612 345 678"
+              [(ngModel)]="nuevoClienteTelefono"
+              class="form-input"
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Empresa / Flota / Compañía (Opcional)</label>
+          <input
+            type="text"
+            placeholder="Ej: LeasePlan, Renting Express, Particular..."
+            [(ngModel)]="nuevoClienteEmpresa"
+            class="form-input"
+          />
+        </div>
+
+        <!-- Contexto del Vehículo -->
+        <div class="form-section-title">🚘 Contexto de Vehículo & Taller</div>
+        <div class="form-row form-row--3col">
+          <div class="form-group">
+            <label>Matrícula</label>
+            <input
+              type="text"
+              placeholder="0000-XXX"
+              [(ngModel)]="nuevaMatricula"
+              class="form-input font-mono"
+            />
+          </div>
+
+          <div class="form-group">
+            <label>Modelo / Vehículo</label>
+            <input
+              type="text"
+              placeholder="Ej: Audi A3 Sportback"
+              [(ngModel)]="nuevoModelo"
+              class="form-input"
+            />
+          </div>
+
+          <div class="form-group">
+            <label>Nº Orden Rep. (O/R)</label>
+            <input
+              type="text"
+              placeholder="Ej: OR-271772"
+              [(ngModel)]="nuevaOrdenReparacion"
+              class="form-input font-mono"
+            />
+          </div>
+        </div>
+
+        <!-- Motivo y Mensaje -->
+        <div class="form-section-title">📝 Motivo y Notas de la Llamada</div>
+        <div class="form-group">
+          <label>Motivo Principal de la Llamada *</label>
+          <input
+            type="text"
+            placeholder="Ej: Consulta estado de reparación, Presupuesto pendiente, Cita taller..."
+            [(ngModel)]="nuevoMotivo"
+            class="form-input"
+          />
+        </div>
+
+        <div class="form-group">
+          <label>Mensaje / Notas Detalladas</label>
+          <textarea
+            rows="3"
+            placeholder="Escribe lo que ha comunicado el cliente o la acción que debe realizar el asesor..."
+            [(ngModel)]="nuevoMensaje"
+            class="form-input"
+          ></textarea>
+        </div>
+
+        <!-- Columna de destino & Asesor -->
+        <div class="form-row form-row--2col">
+          <div class="form-group">
+            <label>Columna Inicial</label>
+            <select [(ngModel)]="columnaDestino" class="form-input">
+              @for (c of tablero?.columnas; track c.id) {
+                <option [ngValue]="c">{{ c.nombre }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Asesor / Responsable Asignado</label>
+            <input
+              type="text"
+              placeholder="Ej: Carlos R., Laura G..."
+              [(ngModel)]="nuevoResponsable"
+              class="form-input"
+            />
+          </div>
+        </div>
+
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-cancel" (click)="modalCrearLlamadaAbierto = false">Cancelar</button>
+        <button class="btn-confirm" (click)="guardarNuevaLlamada()">📞 Guardar Llamada</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ════════════ MODAL DETALLE DE LLAMADA ════════════ -->
+@if (tarjetaSeleccionada) {
+  <div class="modal-backdrop" (click)="cerrarModalDetalle()">
+    <div class="modal-card modal-card--detail" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-header-title">
+          <span class="modal-icon">📋</span>
+          <div>
+            <h3>Ficha de Llamada {{ tarjetaSeleccionada.codigo }}</h3>
+            <span class="detail-subtitle">Registrada el {{ tarjetaSeleccionada.fechaHora | date:'dd/MM/yyyy HH:mm' }}</span>
+          </div>
+        </div>
+        <button class="btn-close-modal" (click)="cerrarModalDetalle()">✕</button>
+      </div>
+
+      <div class="modal-body detail-body">
+        <!-- Call Status Hero Bar -->
+        <div class="detail-hero">
+          <div class="hero-left">
+            <div class="hero-client-name">{{ tarjetaSeleccionada.clienteNombre }}</div>
+            <div class="hero-client-sub">
+              @if (tarjetaSeleccionada.clienteEmpresa) {
+                <span>🏢 {{ tarjetaSeleccionada.clienteEmpresa }} · </span>
+              }
+              <span>{{ tarjetaSeleccionada.tipo === 'entrante' ? 'Llamada Entrante' : 'Llamada Saliente' }}</span>
+            </div>
+          </div>
+          <div class="hero-right">
+            <a [href]="'tel:' + tarjetaSeleccionada.clienteTelefono" class="btn-hero-call">
+              📞 Llamar a {{ tarjetaSeleccionada.clienteTelefono }}
+            </a>
+          </div>
+        </div>
+
+        <!-- Metadata Grid -->
+        <div class="detail-grid">
+          <div class="dcard">
+            <span class="dcard-lbl">Prioridad</span>
+            <span class="dcard-val font-bold">{{ tarjetaSeleccionada.prioridad.toUpperCase() }}</span>
+          </div>
+          <div class="dcard">
+            <span class="dcard-lbl">Vehículo</span>
+            <span class="dcard-val">{{ tarjetaSeleccionada.vehiculoMatricula || '—' }} {{ tarjetaSeleccionada.vehiculoModelo ? '· ' + tarjetaSeleccionada.vehiculoModelo : '' }}</span>
+          </div>
+          <div class="dcard">
+            <span class="dcard-lbl">Orden de Reparación</span>
+            <span class="dcard-val font-mono">{{ tarjetaSeleccionada.ordenReparacion || 'Sin O/R' }}</span>
+          </div>
+          <div class="dcard">
+            <span class="dcard-lbl">Asesor Asignado</span>
+            <div class="dcard-asignado-row">
+              <span class="dcard-val">{{ tarjetaSeleccionada.responsable || 'Sin asignar' }}</span>
+              @if (tarjetaSeleccionada.responsable) {
+                <button type="button" class="btn-asignar-mini" (click)="asignarmeLlamada(tarjetaSeleccionada)">
+                  Asignarme
+                </button>
+                <button type="button" class="btn-asignar-mini btn-asignar-mini--clear" (click)="quitarResponsableLlamada(tarjetaSeleccionada)">
+                  Quitar
+                </button>
+              } @else {
+                <button type="button" class="btn-asignar-mini" (click)="asignarmeLlamada(tarjetaSeleccionada)">
+                  Asignarme
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Motivo y Mensaje Principal -->
+        <div class="detail-section">
+          <h4>Motivo de la Llamada</h4>
+          <p class="detail-motivo">{{ tarjetaSeleccionada.motivo }}</p>
+
+          @if (tarjetaSeleccionada.mensaje) {
+            <h4>Notas de Recepción</h4>
+            <div class="detail-quote">"{{ tarjetaSeleccionada.mensaje }}"</div>
+          }
+        </div>
+
+        <!-- Seguimiento y Rellamadas -->
+        <div class="detail-section">
+          <div class="section-header-flex">
+            <h4>Historial de Notas & Intentos</h4>
+            <button class="btn-subaction" (click)="incrementarIntento()">
+              🔁 Registrar Intento de Llamada (Actual: {{ tarjetaSeleccionada.intentos || 0 }})
+            </button>
+          </div>
+
+          <!-- Input para nueva nota -->
+          <div class="add-note-box">
+            <input
+              type="text"
+              placeholder="Añadir nota de seguimiento (ej: He hablado con el cliente, pasa mañana...)"
+              [(ngModel)]="nuevaNotaTexto"
+              (keyup.enter)="agregarNota()"
+              class="form-input"
+            />
+            <button class="btn-add-note" (click)="agregarNota()">+ Añadir</button>
+          </div>
+
+          <!-- Lista de notas -->
+          @if (tarjetaSeleccionada.notas && tarjetaSeleccionada.notas.length > 0) {
+            <div class="notes-timeline">
+              @for (n of tarjetaSeleccionada.notas; track n.id) {
+                <div class="note-item">
+                  <div class="note-header">
+                    <strong>{{ n.autor }}</strong>
+                    <span>{{ n.fecha | date:'dd/MM/yyyy HH:mm' }}</span>
+                  </div>
+                  <div class="note-text">{{ n.texto }}</div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+      </div>
+
+      <div class="modal-footer">
+        <button
+          class="btn-toggle-status"
+          [class.btn-toggle-status--done]="tarjetaSeleccionada.atendida"
+          (click)="onMarcarCheck(tarjetaSeleccionada)"
+        >
+          {{ tarjetaSeleccionada.atendida ? 'Marcar como Pendiente' : '✓ Marcar como Atendida / Cerrar' }}
+        </button>
+        <button class="btn-confirm" (click)="cerrarModalDetalle()">Cerrar Ficha</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ════════════ MODAL CREAR COLUMNA ════════════ -->
+@if (modalCrearColumnaAbierto) {
+  <div class="modal-backdrop" (click)="modalCrearColumnaAbierto = false">
+    <div class="modal-card modal-card--sm" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Nueva Columna en el Tablero</h3>
+        <button class="btn-close-modal" (click)="modalCrearColumnaAbierto = false">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Nombre de la columna *</label>
+          <input
+            type="text"
+            placeholder="Ej: En espera de piezas"
+            [(ngModel)]="nuevoNombreColumna"
+            class="form-input"
+          />
+        </div>
+        <div class="form-group">
+          <label>Color representativo</label>
+          <input
+            type="color"
+            [(ngModel)]="nuevoColorColumna"
+            class="color-picker-input"
+          />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-cancel" (click)="modalCrearColumnaAbierto = false">Cancelar</button>
+        <button class="btn-confirm" (click)="guardarNuevaColumna()">Añadir Columna</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ════════════ MODAL CARGAR CON EXCEL / CSV ════════════ -->
+@if (modalImportarExcelAbierto) {
+  <div class="modal-backdrop" (click)="cerrarModalImportarExcel()">
+    <div class="modal-card modal-card--excel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-header-title">
+          <span class="modal-icon">📊</span>
+          <div>
+            <h3>Cargar Tarjetas de Llamadas con Excel / CSV</h3>
+            <span class="detail-subtitle">Importa llamadas masivamente desde una hoja de cálculo a este tablero</span>
+          </div>
+        </div>
+        <button class="btn-close-modal" (click)="cerrarModalImportarExcel()">✕</button>
+      </div>
+
+      <div class="modal-body excel-import-body">
+        <!-- Barra de herramientas: Descargar plantilla y selección de columna -->
+        <div class="excel-top-tools">
+          <div class="tool-desc">
+            <p>Sube tu archivo <strong>.xlsx, .xls o .csv</strong>. Cada fila se transformará en una tarjeta de llamada con su cliente, teléfono, vehículo, motivo y prioridad.</p>
+          </div>
+          <button type="button" class="btn-template-dl" (click)="descargarPlantillaExcel()">
+            <span>📥</span> Descargar plantilla Excel (.xlsx)
+          </button>
+        </div>
+
+        <!-- Zona Dropzone de archivo -->
+        <div
+          class="dropzone-box"
+          [class.dropzone-box--over]="isDragOver"
+          (dragover)="onDragOver($event)"
+          (dragleave)="onDragLeave($event)"
+          (drop)="onDropFile($event)"
+          (click)="fileInput.click()"
+        >
+          <input
+            #fileInput
+            type="file"
+            accept=".xlsx, .xls, .csv"
+            style="display: none"
+            (change)="onFileSelected($event)"
+          />
+
+          @if (cargandoArchivo) {
+            <div class="dropzone-loading">
+              <span class="spinner">⏳</span>
+              <p>Analizando y transformando filas del archivo...</p>
+            </div>
+          } @else if (archivoCargadoNombre) {
+            <div class="dropzone-success">
+              <span class="dz-icon">📄</span>
+              <div class="dz-info">
+                <strong>{{ archivoCargadoNombre }}</strong>
+                <span>{{ filasImportadas.length }} tarjeta(s) detectadas listas para importar</span>
+              </div>
+              <button
+                type="button"
+                class="btn-change-file"
+                (click)="$event.stopPropagation(); fileInput.click()"
+              >
+                Cambiar archivo
+              </button>
+            </div>
+          } @else {
+            <div class="dropzone-empty">
+              <span class="dz-icon-cloud">📁</span>
+              <p class="dz-title">Arrastra tu archivo Excel o CSV aquí, o <span>haz clic para examinar</span></p>
+              <p class="dz-sub">Formatos compatibles: Microsoft Excel (.xlsx, .xls) o Valores separados por comas (.csv)</p>
+            </div>
+          }
+        </div>
+
+        <!-- Mensaje de error si falla la lectura -->
+        @if (errorImportacion) {
+          <div class="error-banner">
+            <span class="error-icon">⚠️</span>
+            <span>{{ errorImportacion }}</span>
+          </div>
+        }
+
+        <!-- Selector de columna destino por defecto -->
+        @if (filasImportadas.length > 0) {
+          <div class="target-col-selector">
+            <label>
+              <strong>Columna de destino por defecto:</strong>
+              <span class="col-help">(Si la fila no especifica columna en el Excel, se colocará aquí)</span>
+            </label>
+            <select [(ngModel)]="columnaImportacionDefaultId" class="form-input">
+              @for (c of tablero?.columnas; track c.id) {
+                <option [value]="c.id">{{ c.nombre }}</option>
+              }
+            </select>
+          </div>
+
+          <!-- Vista previa de tarjetas generadas a partir de las filas -->
+          <div class="preview-section">
+            <div class="preview-header">
+              <h4>Vista Previa de Tarjetas a Generar ({{ filasImportadas.length }})</h4>
+              <span class="preview-badge">Se guardarán en los archivos auxiliares de tu navegador</span>
+            </div>
+
+            <div class="preview-table-wrap">
+              <table class="preview-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Tipo</th>
+                    <th>Cliente</th>
+                    <th>Teléfono</th>
+                    <th>Vehículo / Matrícula</th>
+                    <th>Motivo</th>
+                    <th>Prioridad</th>
+                    <th>Columna Destino</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (f of filasImportadas; track $index) {
+                    <tr>
+                      <td class="td-index">{{ $index + 1 }}</td>
+                      <td>
+                        <span class="mini-tag" [class.mini-tag--c]="f.tarjeta.tipo === 'entrante'" [class.mini-tag--w]="f.tarjeta.tipo === 'saliente'">
+                          {{ f.tarjeta.tipo === 'entrante' ? '📥 Entrante' : '📤 Saliente' }}
+                        </span>
+                      </td>
+                      <td class="font-bold">{{ f.tarjeta.clienteNombre }}</td>
+                      <td class="font-mono text-tel">{{ f.tarjeta.clienteTelefono }}</td>
+                      <td>
+                        @if (f.tarjeta.vehiculoMatricula) {
+                          <span class="preview-matricula">{{ f.tarjeta.vehiculoMatricula }}</span>
+                        }
+                        <span>{{ f.tarjeta.vehiculoModelo || '—' }}</span>
+                      </td>
+                      <td class="text-motivo">{{ f.tarjeta.motivo }}</td>
+                      <td>
+                        <span class="preview-prio" [class]="'prio--' + f.tarjeta.prioridad">
+                          {{ f.tarjeta.prioridad }}
+                        </span>
+                      </td>
+                      <td class="text-col">
+                        {{ f.columnaNombreDeseada || 'Columna por defecto' }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-cancel" (click)="cerrarModalImportarExcel()">Cancelar</button>
+        <button
+          class="btn-confirm btn-confirm--excel"
+          [disabled]="filasImportadas.length === 0"
+          (click)="confirmarImportacionExcel()"
+        >
+          <span>✓</span> Confirmar e Importar {{ filasImportadas.length }} Tarjetas
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- TOAST NOTIFICACIÓN -->
+@if (toastVisible) {
+  <div class="toast-popup">{{ toastMensaje }}</div>
+}

@@ -1,0 +1,132 @@
+<div
+  class="tarjeta-llamada"
+  [class.tarjeta-llamada--atendida]="llamada.atendida"
+  [class.tarjeta-llamada--urgente]="llamada.prioridad === 'urgente'"
+  (click)="onCardClick()"
+>
+  <!-- Barra superior de metadatos y acciones rápidas -->
+  <div class="tarjeta-llamada__top">
+    <div class="top-meta-left">
+      <!-- Tipo: Entrante / Saliente -->
+      <span class="tipo-badge" [class.tipo-badge--entrante]="llamada.tipo === 'entrante'" [class.tipo-badge--saliente]="llamada.tipo === 'saliente'">
+        {{ llamada.tipo === 'entrante' ? '📥 Entrante' : '📤 Saliente' }}
+      </span>
+
+      <!-- Código de llamada -->
+      <span class="codigo-chip">{{ llamada.codigo }}</span>
+
+      <!-- Prioridad -->
+      <span class="prioridad-badge" [class]="getPrioridadBadgeClass(llamada.prioridad)">
+        {{ getPrioridadLabel(llamada.prioridad) }}
+      </span>
+    </div>
+
+    <div class="top-meta-right">
+      <!-- Botón marcar atendida / check redondo -->
+      <button
+        type="button"
+        class="btn-round-check"
+        [class.btn-round-check--checked]="llamada.atendida"
+        (click)="onCheck($event)"
+        [title]="llamada.atendida ? 'Marcar como pendiente' : 'Marcar como atendida y cerrar'"
+      >
+        <span class="check-icon">✓</span>
+      </button>
+
+      <!-- Botón eliminar rápido en hover -->
+      <button
+        type="button"
+        class="btn-quick-delete"
+        (click)="onEliminar($event)"
+        title="Eliminar registro de llamada"
+      >
+        🗑️
+      </button>
+    </div>
+  </div>
+
+  <!-- Sección de Contacto: Cliente y Teléfono -->
+  <div class="tarjeta-llamada__contacto">
+    <div class="cliente-avatar" [class.cliente-avatar--urgente]="llamada.prioridad === 'urgente'">
+      {{ getIniciales(llamada.clienteNombre) }}
+    </div>
+    <div class="cliente-info">
+      <div class="cliente-nombre-row">
+        <h4 class="cliente-nombre">{{ llamada.clienteNombre }}</h4>
+        @if (llamada.clienteEmpresa && llamada.clienteEmpresa !== 'Particular') {
+          <span class="empresa-pill">{{ llamada.clienteEmpresa }}</span>
+        }
+      </div>
+
+      <!-- Botón de marcación rápida directo -->
+      <a
+        [href]="'tel:' + llamada.clienteTelefono"
+        (click)="onLlamar($event)"
+        class="btn-quick-call"
+        title="Llamar a este número ahora"
+      >
+        <span class="phone-icon">📞</span>
+        <span class="phone-number">{{ llamada.clienteTelefono }}</span>
+        <span class="phone-call-arrow">↗</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Contexto del Vehículo y Orden de Reparación (si existe) -->
+  @if (llamada.vehiculoMatricula || llamada.vehiculoModelo || llamada.ordenReparacion) {
+    <div class="tarjeta-llamada__vehiculo">
+      @if (llamada.vehiculoMatricula) {
+        <span class="matricula-badge">🚘 {{ llamada.vehiculoMatricula }}</span>
+      }
+      @if (llamada.vehiculoModelo) {
+        <span class="modelo-text">{{ llamada.vehiculoModelo }}</span>
+      }
+      @if (llamada.ordenReparacion) {
+        <span class="or-badge">📋 {{ llamada.ordenReparacion }}</span>
+      }
+    </div>
+  }
+
+  <!-- Motivo y Resumen del mensaje de la llamada -->
+  <div class="tarjeta-llamada__motivo-box">
+    <div class="motivo-title">{{ llamada.motivo }}</div>
+    @if (llamada.mensaje) {
+      <p class="motivo-mensaje">"{{ llamada.mensaje }}"</p>
+    }
+  </div>
+
+  <!-- Etiquetas temáticas -->
+  @if (llamada.etiquetas && llamada.etiquetas.length > 0) {
+    <div class="tarjeta-llamada__etiquetas">
+      @for (etq of llamada.etiquetas; track etq.id) {
+        <span class="etiqueta-pill" [style.background-color]="etq.color">
+          {{ etq.texto }}
+        </span>
+      }
+    </div>
+  }
+
+  <!-- Pie de la tarjeta: Tiempos, intentos y responsable asignado -->
+  <div class="tarjeta-llamada__footer">
+    <div class="footer-left">
+      <span class="footer-time" title="{{ llamada.fechaHora | date:'dd/MM/yyyy HH:mm' }}">
+        ⏱️ {{ formatTiempoRelativo(llamada.fechaHora) }}
+      </span>
+
+      @if (llamada.intentos && llamada.intentos > 0) {
+        <span class="footer-intentos" title="Intentos de llamada realizados">
+          🔁 Intento {{ llamada.intentos }}
+        </span>
+      }
+    </div>
+
+    <div class="footer-right">
+      @if (llamada.responsable) {
+        <span class="footer-advisor">
+          <span class="advisor-icon">👤</span>
+          {{ llamada.responsable }}
+        </span>
+      }
+    </div>
+  </div>
+</div>

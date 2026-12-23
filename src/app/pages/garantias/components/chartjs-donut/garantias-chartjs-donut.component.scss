@@ -1,0 +1,173 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.chartjs-donut-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  min-height: 380px;
+  height: 100%;
+  box-shadow: var(--shadow-xs);
+  position: relative;
+  overflow: hidden;
+  transition: box-shadow var(--transition-fast);
+
+  &:hover {
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+// ─── Header ─────────────────────────────────────────────────────────────────
+.donut-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+
+  .title-with-pill {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+
+  .donut-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+  }
+
+  .donut-sub {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    margin-top: 0.25rem;
+  }
+
+  .donut-badge-pill {
+    padding: 0.2rem 0.65rem;
+    border-radius: var(--radius-full);
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: var(--color-success-bg);
+    color: var(--color-success-text);
+    border: 1px solid rgba(52, 199, 89, 0.2);
+    white-space: nowrap;
+  }
+}
+
+// ─── Viewport del Canvas Chart.js ───────────────────────────────────────────
+.chart-viewport {
+  position: relative;
+  width: 100%;
+  height: 230px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.chart-canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+// ─── Centro con métricas (Chart.js 2D) ──────────────────────────────────────
+.center-metrics-overlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  pointer-events: none;
+
+  .core-pct {
+    font-size: 1.45rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+
+  .core-label {
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--color-success-text);
+    letter-spacing: 0.06em;
+    margin-top: 0.25rem;
+    text-transform: uppercase;
+  }
+
+  .core-sub {
+    font-size: 0.7rem;
+    color: var(--text-tertiary);
+    font-weight: 500;
+    margin-top: 0.15rem;
+  }
+}
+
+// ─── Leyenda interactiva ────────────────────────────────────────────────────
+.donut-legend {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  background: var(--bg-surface-secondary);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border-subtle);
+
+  .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: 0.8rem;
+    padding: 0.2rem 0.35rem;
+    border-radius: var(--radius-xs);
+
+    .legend-color-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: var(--radius-full);
+      flex-shrink: 0;
+    }
+
+    .legend-label {
+      flex: 1;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .legend-count {
+      color: var(--text-primary);
+      font-weight: 600;
+      font-family: var(--font-apple);
+      font-size: 0.8rem;
+    }
+
+    .legend-pct {
+      font-weight: 600;
+      font-size: 0.78rem;
+      min-width: 38px;
+      text-align: right;
+      color: var(--text-secondary);
+    }
+  }
+
+  .legend-empty {
+    font-size: 0.78rem;
+    color: var(--text-tertiary);
+    text-align: center;
+    padding: 0.4rem 0;
+  }
+}

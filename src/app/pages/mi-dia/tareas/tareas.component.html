@@ -1,0 +1,105 @@
+<section>
+  <div class="titulo">
+    <h2>✅ Tareas <span class="contador">{{ pendientes.length }}</span></h2>
+    @if (!form) {
+      <button type="button" class="boton boton--principal" (click)="nueva()">{{ puedeAsignar ? '+ Nueva tarea' : '+ Nuevo recordatorio' }}</button>
+    }
+  </div>
+
+  @if (form; as f) {
+    <form class="formulario" (ngSubmit)="guardar()">
+      <label class="ancho">
+        <span>Qué hay que hacer *</span>
+        <input type="text" name="titulo" maxlength="200" required [(ngModel)]="f.titulo" placeholder="Ej. Llamar al perito del Seat León" />
+      </label>
+      @if (puedeAsignar) {
+        <label>
+          <span>Para *</span>
+          <select name="asignadaAId" required [(ngModel)]="f.asignadaAId">
+            <option value="" disabled>Elige a una persona</option>
+            @if (faltaAsignada; as t) {
+              <option [value]="t.asignadaAId">{{ t.asignadaANombre }}</option>
+            }
+            @for (a of asignables; track a.id) {
+              <option [value]="a.id">{{ nombreAsignable(a) }}</option>
+            }
+          </select>
+        </label>
+      }
+      <label>
+        <span>Fecha *</span>
+        <input type="date" name="fecha" required [min]="editandoId ? '' : hoy" [(ngModel)]="f.fecha" />
+      </label>
+      <label>
+        <span>Hora (opcional)</span>
+        <input type="time" name="hora" [(ngModel)]="f.hora" />
+      </label>
+      <label class="ancho">
+        <span>Notas</span>
+        <textarea name="notas" rows="2" maxlength="5000" [(ngModel)]="f.notas"></textarea>
+      </label>
+      <div class="ancho pie">
+        @if (errorForm) { <span class="error" role="alert">{{ errorForm }}</span> }
+        <button type="button" class="boton" (click)="cerrarForm()">Cancelar</button>
+        <button type="submit" class="boton boton--principal" [disabled]="guardando || !f.titulo.trim() || !f.fecha || !f.asignadaAId">
+          {{ editandoId ? 'Guardar' : f.asignadaAId && f.asignadaAId !== yo ? 'Asignar' : 'Añadir' }}
+        </button>
+      </div>
+    </form>
+  }
+
+  <ul class="lista">
+    @for (t of pendientes; track t.id) {
+      <li>
+        <div class="datos">
+          <strong>{{ t.titulo }}</strong>
+          @if (t.notas) { <span class="notas">{{ t.notas }}</span> }
+          <small>{{ detalle(t) }}</small>
+        </div>
+        @if (t.hora) { <small>🕐 {{ t.hora }}</small> }
+        <app-plazo [fecha]="t.fecha" />
+        <div class="acciones">
+          @if (t.tarjetaId && t.tableroId) {
+            <a class="boton" [routerLink]="[rutaTablero(t.tableroId), t.tableroId]" [queryParams]="{ tarjeta: t.tarjetaId }">Ver tarjeta</a>
+          }
+          @if (t.editable) {
+            <button type="button" class="boton" [disabled]="ocupadas.has(t.id)" [attr.aria-label]="'Editar ' + t.titulo" (click)="editar(t)">Editar</button>
+            <button type="button" class="boton" [disabled]="ocupadas.has(t.id)" [attr.aria-label]="'Eliminar ' + t.titulo" (click)="eliminar(t)">Eliminar</button>
+          }
+          @if (puedeCompletar(t)) {
+            <button type="button" class="boton boton--principal" [disabled]="ocupadas.has(t.id)" (click)="marcar(t, true)">Hecha</button>
+          }
+        </div>
+      </li>
+    } @empty {
+      <li class="vacio">
+        @if (cargando) {
+          Cargando…
+        } @else if (hayError) {
+          No se han podido cargar las tareas. <button type="button" class="boton" (click)="cargar()">Reintentar</button>
+        } @else {
+          {{ alcance === 'mio' ? 'No tienes tareas pendientes.' : 'No hay tareas pendientes en el equipo.' }}
+        }
+      </li>
+    }
+  </ul>
+
+  @if (hechas.length) {
+    <details>
+      <summary>Hechas en los últimos 7 días ({{ hechas.length }})</summary>
+      <ul class="lista">
+        @for (t of hechas; track t.id) {
+          <li>
+            <div class="datos">
+              <span class="hecha">{{ t.titulo }}</span>
+              <small>{{ detalle(t) }} · Hecha el {{ t.fechaHecha | date: 'dd/MM/yyyy HH:mm' }}</small>
+            </div>
+            @if (puedeCompletar(t)) {
+              <button type="button" class="boton" [disabled]="ocupadas.has(t.id)" (click)="marcar(t, false)">Reabrir</button>
+            }
+          </li>
+        }
+      </ul>
+    </details>
+  }
+</section>

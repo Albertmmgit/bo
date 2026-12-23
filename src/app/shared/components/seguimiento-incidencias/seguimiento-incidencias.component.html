@@ -1,0 +1,126 @@
+<nav class="pestanas" role="tablist">
+  <button type="button" role="tab" [class.activa]="pestana === 'tableros'" [attr.aria-selected]="pestana === 'tableros'" (click)="seleccionar('tableros')">
+    📋 Tableros
+  </button>
+  <button type="button" role="tab" [class.activa]="pestana === 'incidencias'" [attr.aria-selected]="pestana === 'incidencias'" (click)="seleccionar('incidencias')">
+    ⚠️ Incidencias
+    @if (pendientes) {
+      <span class="contador" title="Pendientes">{{ pendientes }}</span>
+    }
+  </button>
+  <button type="button" role="tab" [class.activa]="pestana === 'completadas'" [attr.aria-selected]="pestana === 'completadas'" (click)="seleccionar('completadas')">
+    📦 Completadas
+  </button>
+</nav>
+
+@if (pestana === 'tableros') {
+  <ng-content />
+} @else if (pestana === 'completadas') {
+  <app-tarjetas-archivadas [tipo]="tipo" [tableros]="tableros" />
+} @else {
+  <div class="resumen">
+    <div class="dato"><span>Pendientes</span><strong class="dato--aviso">{{ pendientes }}</strong></div>
+    <div class="dato"><span>Resueltas</span><strong>{{ resueltas }}</strong></div>
+    <div class="dato"><span>Tiempo medio de resolución</span><strong>{{ mediaResolucion === null ? '—' : mediaResolucion + ' días' }}</strong></div>
+  </div>
+
+  <div class="filtros">
+    <input type="search" [(ngModel)]="texto" placeholder="Buscar por tarjeta, incidencia o persona…" aria-label="Buscar incidencias" />
+    <select [(ngModel)]="filtroEstado" aria-label="Estado">
+      <option value="PENDIENTE">Pendientes</option>
+      <option value="RESUELTA">Resueltas</option>
+      <option value="todos">Todos los estados</option>
+    </select>
+    <select [(ngModel)]="filtroIncidencia" aria-label="Tipo de incidencia">
+      <option value="">Todas las incidencias</option>
+      @for (t of tiposIncidencia; track t) { <option [value]="t">{{ t }}</option> }
+    </select>
+    <select [(ngModel)]="filtroTablero" aria-label="Tablero">
+      <option value="">Todos los tableros</option>
+      @for (t of tablerosConIncidencias; track t) { <option [value]="t">{{ t }}</option> }
+    </select>
+    <span class="filtros__total">{{ filtradas.length }} de {{ incidencias.length }}</span>
+  </div>
+
+  <div class="tabla">
+    <table>
+      <thead>
+        <tr>
+          <th>Tarjeta</th>
+          <th>Incidencia</th>
+          <th>Estado</th>
+          <th>Detectada</th>
+          <th>Días</th>
+          <th>Plazo</th>
+          <th>Asignada a</th>
+          <th>Último comentario</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (i of filtradas; track i.id) {
+          <tr>
+            <td>
+              @if (i.tarjetaSituacion === 'activa') {
+                <button type="button" class="enlace" (click)="verTarjeta(i)">{{ i.tarjetaTitulo }}</button>
+              } @else {
+                <strong>{{ i.tarjetaTitulo }}</strong>
+                <span class="situacion">Tarjeta {{ i.tarjetaSituacion }}</span>
+              }
+              <small>{{ i.tarjetaDescripcion }}</small>
+              <small>{{ i.tableroNombre }}</small>
+            </td>
+            <td>{{ i.incidencia }}</td>
+            <td>
+              <span class="estado" [class.estado--resuelta]="i.estado === 'RESUELTA'">{{ i.estado === 'RESUELTA' ? 'Resuelta' : 'Pendiente' }}</span>
+              @if (i.fechaResolucion) {
+                <small>{{ i.fechaResolucion | date: 'dd/MM/yyyy' }}{{ i.resueltaPor ? ' · ' + i.resueltaPor : '' }}</small>
+              }
+              @if (i.estado === 'PENDIENTE' && i.avisoResuelta) {
+                <small class="aviso-resuelta">✅ {{ i.avisoResuelta.nombre }}: ya está resuelta</small>
+              }
+              @if (!puedeEditar) {
+                @if (i.estado === 'PENDIENTE' && !i.avisoResuelta && i.tarjetaSituacion !== 'eliminada') {
+                  <button type="button" class="accion accion--principal" [disabled]="guardando.has(i.id)" title="Avisar a backoffice de que ya está resuelta en el DMS" (click)="avisarResuelta(i)">Ya está resuelta</button>
+                }
+              } @else if (i.estado === 'PENDIENTE') {
+                <button type="button" class="accion accion--principal" [disabled]="guardando.has(i.id)" title="Registrar que ya está resuelta en el DMS" (click)="cambiarEstado(i, 'RESUELTA')">Marcar resuelta</button>
+              } @else if (i.tarjetaSituacion !== 'eliminada') {
+                <button type="button" class="accion" [disabled]="guardando.has(i.id)" (click)="cambiarEstado(i, 'PENDIENTE')">Reabrir</button>
+              }
+            </td>
+            <td>
+              {{ i.fechaDeteccion | date: 'dd/MM/yyyy' }}
+              <small>{{ i.detectadaPor }}</small>
+            </td>
+            <td class="numero">{{ dias(i) }}</td>
+            <td>@if (i.estado === 'PENDIENTE') { <app-plazo [fecha]="i.fechaLimite" /> } @else { — }</td>
+            <td>{{ i.asignadaA || '—' }}</td>
+            <td class="comentario">
+              @if (i.ultimoComentario; as c) {
+                <span class="comentario__texto" [title]="c.texto">{{ c.texto }}</span>
+                <small>{{ c.autor }} · {{ c.fecha | date: 'dd/MM/yyyy' }} · 💬 {{ i.comentarios }}</small>
+              } @else {
+                —
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="8" class="vacio">
+              @if (cargando) {
+                Cargando incidencias…
+              } @else if (hayError) {
+                No se han podido cargar las incidencias.
+                <button type="button" class="accion" (click)="cargar()">Reintentar</button>
+              } @else if (!incidencias.length) {
+                Todavía no hay incidencias. Aparecerán aquí al anotarlas en una tarjeta.
+              } @else {
+                Ninguna incidencia coincide con los filtros.
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

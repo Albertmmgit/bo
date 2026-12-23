@@ -1,0 +1,41 @@
+<div class="fondo">
+  <form class="ventana" role="dialog" aria-modal="true" aria-labelledby="titulo-editor" (ngSubmit)="guardar()">
+    <header>
+      <h3 id="titulo-editor">{{ tablero ? 'Editar tablero' : 'Nuevo tablero' }}</h3>
+      <button type="button" class="cerrar" aria-label="Cerrar" (click)="cerrar.emit()">✕</button>
+    </header>
+
+    <div class="cuerpo">
+      <label>
+        <span>Nombre *</span>
+        <input type="text" name="nombre" maxlength="150" [(ngModel)]="datos.nombre" placeholder="Ej. Taller 4" />
+      </label>
+      <label>
+        <span>Descripción</span>
+        <textarea name="descripcion" rows="2" [(ngModel)]="datos.descripcion" placeholder="Para qué se usa este tablero"></textarea>
+      </label>
+      <div class="opciones" role="group" aria-label="Icono">
+        @for (i of iconos; track i) {
+          <button type="button" class="icono" [class.elegido]="datos.icono === i" [attr.aria-pressed]="datos.icono === i" (click)="datos.icono = i">{{ i }}</button>
+        }
+      </div>
+      <div class="opciones" role="group" aria-label="Color">
+        @for (c of colores; track c) {
+          <button type="button" class="color" [style.background]="c" [class.elegido]="datos.color === c" [attr.aria-label]="'Color ' + c" [attr.aria-pressed]="datos.color === c" (click)="datos.color = c"></button>
+        }
+      </div>
+      @if (!tablero) {
+        <p class="nota">Se creará con las columnas Pendiente, En proceso y Completado. Podrás cambiarlas después.</p>
+      }
+      @if (error) { <p class="error" role="alert">{{ error }}</p> }
+    </div>
+
+    <footer>
+      @if (tablero) {
+        <button type="button" class="eliminar" [disabled]="ocupado" (click)="eliminar()">Eliminar tablero</button>
+      }
+      <button type="button" class="secundario" (click)="cerrar.emit()">Cancelar</button>
+      <button type="submit" class="principal" [disabled]="ocupado || !datos.nombre.trim()">{{ tablero ? 'Guardar' : 'Crear tablero' }}</button>
+    </footer>
+  </form>
+</div>

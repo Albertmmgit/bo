@@ -1,0 +1,85 @@
+<div class="fondo" (mousedown)="onPulsarFondo($event)">
+  <div class="ventana" role="dialog" aria-modal="true" aria-labelledby="titulo-incidencia">
+    <header class="cabecera">
+      <h3 id="titulo-incidencia">
+        ⚠️ {{ incidencia.id ? 'Incidencia' : 'Anotar incidencia' }}
+        <span class="cabecera__ref">{{ incidencia.expediente || 'O/R ' + incidencia.or }}</span>
+      </h3>
+      <button type="button" class="cabecera__cerrar" aria-label="Cerrar" (click)="intentarCerrar()">✕</button>
+    </header>
+
+    <div class="cuerpo">
+      <form id="form-incidencia" class="datos" (ngSubmit)="guardar()">
+        @if (incidencia.estado === 'PENDIENTE' && incidencia.avisoResuelta; as aviso) {
+          <p class="aviso-resuelta">✅ {{ aviso.nombre }} indica que ya está resuelta en el DMS</p>
+        }
+        <fieldset [disabled]="soloLectura">
+        <label class="campo">
+          <span>Incidencia</span>
+          <select name="incidencia" [(ngModel)]="form.incidencia">
+            @for (m of motivos; track m) {
+              <option [value]="m">{{ m }}</option>
+            }
+          </select>
+        </label>
+
+        <div class="fila">
+          <label class="campo">
+            <span>Tipo</span>
+            <select name="tipo" [(ngModel)]="form.tipo">
+              <option value="C">C - Campaña</option>
+              <option value="W">W - Garantía mecánica</option>
+            </select>
+          </label>
+          <label class="campo">
+            <span>Estado</span>
+            <select name="estado" [(ngModel)]="form.estado">
+              @for (e of estados; track e) {
+                <option [value]="e">{{ e }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        <label class="campo">
+          <span>Observaciones</span>
+          <textarea name="observaciones" rows="4" maxlength="5000" [(ngModel)]="form.observaciones"></textarea>
+        </label>
+
+        <label class="casilla">
+          <input type="checkbox" name="caducada" [(ngModel)]="form.caducada" />
+          Caducada
+        </label>
+
+        </fieldset>
+
+        <dl class="resumen">
+          <div><dt>Taller</dt><dd>{{ incidencia.taller || '—' }}</dd></div>
+          <div><dt>O/R</dt><dd>{{ incidencia.or || '—' }}</dd></div>
+          @if (incidencia.id) {
+            <div><dt>Fecha</dt><dd>{{ formatFecha(incidencia.fecha) }}</dd></div>
+            <div><dt>Resolución</dt><dd>{{ formatFecha(incidencia.fechaResolucion) }}</dd></div>
+            <div><dt>Días</dt><dd>{{ incidencia.tiempoDesdeNotificacion }}</dd></div>
+            <div><dt>Comunicación</dt><dd>{{ incidencia.comunicacion || '—' }}</dd></div>
+          }
+        </dl>
+      </form>
+
+      <app-comentarios-panel #panel seccion="garantias" [comentarios]="incidencia.comentarios" [guardar]="comentar" [mostrarEnviar]="false" [valoresPlantilla]="valoresPlantilla" />
+    </div>
+
+    <footer class="pie">
+      @if (mensaje) {
+        <span class="pie__mensaje" [class.pie__mensaje--error]="hayError" role="status">{{ mensaje }}</span>
+      }
+      @if (soloLectura && incidencia.estado === 'PENDIENTE' && !incidencia.avisoResuelta) {
+        <button type="button" class="guardar guardar--resuelta" title="Avisar a backoffice de que ya está resuelta en el DMS" [disabled]="ocupado" (click)="avisarResuelta()">
+          Ya está resuelta
+        </button>
+      }
+      <button type="submit" form="form-incidencia" class="guardar" [disabled]="ocupado || !hayAlgoQueGuardar">
+        {{ textoBoton }}
+      </button>
+    </footer>
+  </div>
+</div>
