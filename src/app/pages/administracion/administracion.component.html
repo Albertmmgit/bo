@@ -88,6 +88,9 @@
               <td class="text-right">
                 <div class="actions-group">
                   <button class="btn-icon" (click)="editarUsuario(u)" title="Editar">✏️</button>
+                  @if (u.id !== usuarioActual()?.id) {
+                    <button class="btn-icon" (click)="renovarPassword(u)" title="Nueva contraseña provisional" [attr.aria-label]="'Nueva contraseña provisional para ' + u.nombre">🔑</button>
+                  }
                   <button class="btn-icon btn-icon--danger" (click)="eliminarUsuario(u)" title="Eliminar">🗑️</button>
                 </div>
               </td>
@@ -162,6 +165,25 @@
           <button class="btn btn-primary" (click)="guardarUsuario()" [disabled]="!puedeGuardar">
             {{ modoEdicion ? 'Guardar Cambios' : 'Crear Usuario' }}
           </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (provisional; as p) {
+    <div class="modal-overlay">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="titulo-provisional">
+        <div class="modal-header">
+          <h3 id="titulo-provisional">Contraseña provisional</h3>
+        </div>
+        <div class="modal-body">
+          <p>Dásela a <strong>{{ p.nombre }}</strong> ({{ p.email }}). Tendrá que cambiarla al entrar.</p>
+          <code class="provisional">{{ p.password }}</code>
+          <p class="ayuda-rol">No se volverá a mostrar.</p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" (click)="copiarProvisional()">{{ copiada ? 'Copiada ✓' : 'Copiar' }}</button>
+          <button class="btn btn-primary" (click)="provisional = null">Hecho</button>
         </div>
       </div>
     </div>

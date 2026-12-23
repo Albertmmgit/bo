@@ -2,11 +2,12 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { AuthService } from '../../core/services/auth.service';
 import { ROLES, RolUsuario, SECCIONES, Seccion } from '../../core/models/roles';
 import { NotificacionService } from '../../shared/services/notificacion.service';
 import { mensajeDeError } from '../../shared/utils/errores';
 import { InformesDiariosComponent } from './informes-diarios/informes-diarios.component';
-import { UsuariosService, Usuario } from './services/usuarios.service';
+import { UsuariosService, Usuario, UsuarioCreado } from './services/usuarios.service';
 
 export type { Usuario };
 
@@ -20,6 +21,8 @@ export type { Usuario };
 export class AdministracionComponent implements OnInit {
   private usuariosService = inject(UsuariosService);
   private notificacionService = inject(NotificacionService);
+
+  readonly usuarioActual = inject(AuthService).currentUser;
 
   pestana: 'usuarios' | 'informes' = 'usuarios';
 
@@ -43,6 +46,10 @@ export class AdministracionComponent implements OnInit {
   modoEdicion: boolean = false;
   guardando = false;
   error = '';
+
+  /** Se enseña una sola vez, para dársela a la persona. */
+  provisional: { nombre: string; email: string; password: string } | null = null;
+  copiada = false;
 
   ngOnInit(): void {
     this.usuariosService.obtenerUsuarios().subscribe({
@@ -95,8 +102,13 @@ export class AdministracionComponent implements OnInit {
       next: guardado => {
         this.guardando = false;
         this.modalAbierto = false;
-        if (id) this.sustituir(guardado);
-        else this.usuarios = [guardado, ...this.usuarios];
+        if (id) {
+          this.sustituir(guardado);
+          return;
+        }
+        const { passwordProvisional, ...usuario } = guardado as UsuarioCreado;
+        this.usuarios = [usuario, ...this.usuarios];
+        if (passwordProvisional) this.mostrarProvisional(usuario, passwordProvisional);
       },
       error: err => {
         this.guardando = false;
@@ -111,6 +123,26 @@ export class AdministracionComponent implements OnInit {
       next: guardado => this.sustituir(guardado),
       error: err => this.notificacionService.mostrarAviso({ texto: this.mensajeDe(err) })
     });
+  }
+
+  renovarPassword(usuario: Usuario): void {
+    if (!confirm(`¿Crear una contraseña nueva para ${usuario.nombre}? La actual dejará de valer y se cerrarán sus sesiones.`)) return;
+    this.usuariosService.renovarPassword(usuario.id).subscribe({
+      next: ({ passwordProvisional }) => this.mostrarProvisional(usuario, passwordProvisional),
+      error: err => this.notificacionService.mostrarAviso({ texto: this.mensajeDe(err) })
+    });
+  }
+
+  private mostrarProvisional({ nombre, email }: Usuario, password: string): void {
+    this.copiada = false;
+    this.provisional = { nombre, email, password };
+  }
+
+  copiarProvisional(): void {
+    navigator.clipboard.writeText(this.provisional!.password).then(
+      () => (this.copiada = true),
+      () => this.notificacionService.mostrarAviso({ texto: 'No se ha podido copiar. Selecciónala y cópiala a mano.' })
+    );
   }
 
   eliminarUsuario({ id, nombre }: Usuario): void {

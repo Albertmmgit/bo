@@ -1,0 +1,16 @@
+# La variable API_URL se pone en Netlify (Site configuration > Environment variables), por
+# ejemplo https://mi-servidor.onrender.com/api. Mientras falte no se publica nada, para no
+# sustituir la web por una que no puede entrar.
+[build]
+  command = "node scripts/poner-api.mjs && npx ng build"
+  publish = "dist/mi-app-angular/browser"
+  ignore = 'test -z "$API_URL"'
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Las rutas las resuelve Angular
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

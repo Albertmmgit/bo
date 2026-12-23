@@ -26,7 +26,8 @@ src/app/
 │   └── services/
 │       └── auth.service.ts              # Manejo de JWT, sesión, roles y recuperación de contraseñas
 ├── environments/
-│   └── environment.ts                   # URL base de la API backend (http://localhost:3000/api)
+│   ├── environment.ts                   # URL base de la API backend (http://localhost:3000/api)
+│   └── environment.production.ts        # Al publicar, scripts/poner-api.mjs pone la dirección real (API_URL)
 ├── home/                                # Shell principal de la aplicación (layout con sidebar y topbar)
 │   ├── home.component.ts
 │   ├── home.component.html
@@ -185,6 +186,8 @@ La vista **Tiempos** (`?vista=tiempos`) muestra en Renting los días en cada col
 - **Toggle Activo/Inactivo:** Permite bloquear o habilitar el acceso de cualquier usuario inmediatamente.
 
 ---
+
+Al crear un usuario, o con 🔑 para quien ha perdido la suya, se muestra una sola vez su contraseña provisional para dársela.
 
 Pestaña **Informes diarios** (`pages/administracion/informes-diarios`): emails de cada mañana. Se elige quién recibe cada uno, qué incluye y de quién (lo suyo, lo de varias personas o una sección), con vista previa.
 

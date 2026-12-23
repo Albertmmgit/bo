@@ -15,6 +15,9 @@ export interface Usuario {
   ultimoAcceso: string;
 }
 
+/** La contraseña provisional solo se recibe al crearla: después no se puede consultar. */
+export type UsuarioCreado = Usuario & { passwordProvisional?: string };
+
 @Injectable({
   providedIn: 'root'
 })
@@ -26,12 +29,16 @@ export class UsuariosService {
     return this.http.get<Usuario[]>(this.apiUrl);
   }
 
-  crearUsuario(usuario: Partial<Usuario>): Observable<Usuario> {
-    return this.http.post<Usuario>(this.apiUrl, usuario);
+  crearUsuario(usuario: Partial<Usuario>): Observable<UsuarioCreado> {
+    return this.http.post<UsuarioCreado>(this.apiUrl, usuario);
   }
 
   actualizarUsuario(id: string, usuario: Partial<Usuario>): Observable<Usuario> {
     return this.http.put<Usuario>(`${this.apiUrl}/${id}`, usuario);
+  }
+
+  renovarPassword(id: string): Observable<{ passwordProvisional: string }> {
+    return this.http.post<{ passwordProvisional: string }>(`${this.apiUrl}/${id}/password-provisional`, {});
   }
 
   eliminarUsuario(id: string): Observable<{ success: boolean }> {
