@@ -49,6 +49,8 @@ src/app/
 │   ├── garantias/                       # Rejilla editable de expedientes de garantía
 │   │   ├── garantias.component.*
 │   │   └── services/garantias.service.ts
+│   ├── facturas/                        # Facturas pendientes de pago de Rentings y Carrocería
+│   │   └── facturas.component.*
 │   ├── informes/                        # Informes de tiempos e incidencias (separados por módulo)
 │   │   └── informes.component.*
 │   └── administracion/                  # Gestión de usuarios, roles y permisos
@@ -151,7 +153,8 @@ Solo administradores. Lo que lleva cada persona (tarjetas, incidencias, tareas y
 - Conectado a `TableroService` y sincronizado con `/api/tableros?tipo=carroceria`.
 
 ### 4.3 Tarjetas Archivadas (Modal de Histórico)
-- Accesible mediante el botón *"Tarjetas Archivadas"* presente en los tableros.
+- Accesible mediante el botón *"Tarjetas Archivadas"* presente en los tableros. El tablero solo pide cuántas hay; las tarjetas se cargan al abrir la ventana.
+- **Por páginas:** la ventana, la pestaña *Completadas* y Facturas pendientes piden 50 cada vez (*Cargar más*) con `shared/utils/listado-completadas.ts`. Los filtros y la búsqueda los aplica el servidor a todo el histórico, y los comentarios se piden al abrir la tarjeta.
 - Presentación en **formato tabla**:
   - Título, matrícula/descripción y etiquetas.
   - Módulo de origen (`Carrocería` o `Renting`).
@@ -160,12 +163,21 @@ Solo administradores. Lo que lleva cada persona (tarjetas, incidencias, tareas y
   - **Tiempo transcurrido:** Cálculo automático de días y horas de ciclo de vida de la tarjeta.
   - Acciones: **Restaurar** (devuelve la tarjeta a su columna original en el tablero) o **Eliminar definitivamente**.
 
+### 4.3.1 Facturas pendientes (`/facturas`)
+Tarjetas completadas de Rentings y Carrocería, las que llevan más tiempo arriba. Al entrar muestra las no pagadas.
+- **Quién la ve:** el administrador general, las dos secciones; los demás, la suya, y los usuarios de renting solo su taller. Garantías no tiene acceso. Marcar el pago y cambiar los datos es cosa de administradores; comentar, de todos.
+- **Filtros:** pago, módulo, taller, empresa, fecha de completado y texto (tarjeta, vehículo, factura, tramitación o empresa).
+- **Detalle:** al abrir una fila se cambian factura, tramitación y empresa, y se comenta. Los comentarios son los de la tarjeta, con menciones y avisos.
+- **Empresa:** campo de la tarjeta, igual que factura y tramitación, que ahora también se rellenan en Renting (ahí son opcionales). `shared/components/lista-empresas` sugiere las ya usadas para no escribirlas de dos formas.
+- El aviso de una mención en una tarjeta ya completada abre aquí su detalle (`/facturas?tarjeta=id`).
+
 ### 4.4 Informes (`/informes`)
 Reúne todos los dashboards, con la misma estructura en cada uno: 4 indicadores, 4 gráficos y una tabla de detalle con buscador.
 - **Informes:** Visión global, Renting, Carrocería y Garantías (`?informe=global|renting|carroceria|garantias`).
 - **Vistas:** actividad (tarjetas o expedientes) e incidencias (`&vista=incidencias`).
 - **Filtros:** período y, dentro de un módulo, tablero o taller. El período se aplica a la fecha de creación, apertura o detección según la vista.
-- **Código:** `informes-dashboards.ts` calcula los datos y `shared/components/panel-dashboard` los dibuja. No se usan datos de ejemplo: si falla la carga se avisa y se puede reintentar.
+- **Completadas:** el servidor envía ya sumadas las del período elegido y las 200 últimas para la tabla (`/api/informes/completadas`).
+- **Código:** `informes-dashboards.ts` prepara los datos y `shared/components/panel-dashboard` los dibuja. No se usan datos de ejemplo: si falla la carga se avisa y se puede reintentar.
 
 La vista **Tiempos** (`?vista=tiempos`) muestra en Renting los días en cada columna y dónde está parada cada tarjeta; en Carrocería, solo el tiempo desde la creación hasta completarla.
 
@@ -205,7 +217,7 @@ Pestaña **Informes diarios** (`pages/administracion/informes-diarios`): emails 
 | `EtiquetaService` | [`shared/services/etiqueta.service.ts`](file:///Users/albertmartinezmargalef/.gemini/antigravity/scratch/mi-app-angular/src/app/shared/services/etiqueta.service.ts) | `/api/etiquetas` |
 | `PlantillaService` | [`shared/services/plantilla.service.ts`](file:///Users/albertmartinezmargalef/.gemini/antigravity/scratch/mi-app-angular/src/app/shared/services/plantilla.service.ts) | `/api/plantillas` |
 | `InformesDiariosService` | [`pages/administracion/services/informes-diarios.service.ts`](file:///Users/albertmartinezmargalef/.gemini/antigravity/scratch/mi-app-angular/src/app/pages/administracion/services/informes-diarios.service.ts) | `/api/informes-diarios` |
-| `InformesService` | [`pages/informes/informes.service.ts`](file:///Users/albertmartinezmargalef/.gemini/antigravity/scratch/mi-app-angular/src/app/pages/informes/informes.service.ts) | `/api/informes/renting/columnas` |
+| `InformesService` | [`pages/informes/informes.service.ts`](file:///Users/albertmartinezmargalef/.gemini/antigravity/scratch/mi-app-angular/src/app/pages/informes/informes.service.ts) | `/api/informes/completadas`, `/api/informes/renting/columnas` |
 | `GarantiasService` | [`pages/garantias/services/garantias.service.ts`](file:///Users/albertmartinezmargalef/.gemini/antigravity/scratch/mi-app-angular/src/app/pages/garantias/services/garantias.service.ts) | `/api/garantias` |
 | `UsuariosService` | [`pages/administracion/services/usuarios.service.ts`](file:///Users/albertmartinezmargalef/.gemini/antigravity/scratch/mi-app-angular/src/app/pages/administracion/services/usuarios.service.ts) | `/api/usuarios` |
 

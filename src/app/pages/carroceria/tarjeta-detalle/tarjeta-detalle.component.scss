@@ -454,6 +454,8 @@
     }
   }
 
+  .tramitacion-field--ancho { grid-column: 1 / -1; }
+
   .tramitacion-field {
     display: flex;
     flex-direction: column;

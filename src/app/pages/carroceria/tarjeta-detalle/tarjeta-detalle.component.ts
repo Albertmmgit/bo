@@ -9,6 +9,7 @@ import { EtiquetaService } from '../../../shared/services/etiqueta.service';
 import { CatalogoIncidenciasService } from '../../../shared/services/catalogo-incidencias.service';
 import { ComentarioService, DatosComentario } from '../../../shared/services/comentario.service';
 import { ComentariosPanelComponent } from '../../../shared/components/comentarios-panel/comentarios-panel.component';
+import { ListaEmpresasComponent } from '../../../shared/components/lista-empresas/lista-empresas.component';
 import { PlazoComponent } from '../../../shared/components/plazo/plazo.component';
 import { mismaEtiqueta } from '../../../shared/utils/etiquetas';
 import { formatearFechaHora } from '../../../shared/utils/fechas';
@@ -20,7 +21,7 @@ import { environment } from '../../../../environments/environment';
 @Component({
   selector: 'app-tarjeta-detalle',
   standalone: true,
-  imports: [CommonModule, FormsModule, ComentariosPanelComponent, PlazoComponent],
+  imports: [CommonModule, FormsModule, ComentariosPanelComponent, ListaEmpresasComponent, PlazoComponent],
   templateUrl: './tarjeta-detalle.component.html',
   styleUrl: './tarjeta-detalle.component.scss'
 })

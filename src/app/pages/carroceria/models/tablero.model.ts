@@ -66,6 +66,8 @@ export interface Tarjeta {
   asignadoA?: UsuarioAsignado | null;
   factura?: string;
   metodoTramitacion?: string;
+  /** A quién se factura. */
+  empresa?: string;
   /** Sin fecha: pendiente de pago. */
   fechaPago?: Date | null;
   pagadaPor?: string;

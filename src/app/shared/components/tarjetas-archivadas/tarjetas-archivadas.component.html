@@ -15,11 +15,11 @@
         <div class="title-wrap">
           <span class="icon">📦</span>
           <h2>{{ tipo ? 'Tarjetas completadas' : 'Tablero de Tarjetas Archivadas' }}</h2>
-          <span class="count-badge">{{ archivadas.length }}</span>
+          <span class="count-badge">{{ listado.total }}</span>
         </div>
         <p class="subtitle">
           @if (tipo) {
-            Todas las tarjetas completadas del módulo. Pendientes de pago: <strong>{{ pendientesPago }}</strong>
+            Todas las tarjetas completadas del módulo. Pendientes de pago: <strong>{{ pendientesPago ?? '…' }}</strong>
           } @else {
             Tarjetas completadas o retiradas del flujo activo. Puedes consultarlas{{ puedeEditar ? ' o restaurarlas al tablero' : '' }}.
           }
@@ -40,27 +40,28 @@
           [placeholder]="tipo ? 'Buscar por título, vehículo, factura, etiqueta…' : 'Buscar en tarjetas archivadas (título, vehículo, etiqueta)...'"
           aria-label="Buscar tarjetas"
           [(ngModel)]="filtroTexto"
+          (ngModelChange)="filtrar(300)"
         />
         @if (filtroTexto) {
-          <button class="btn-clear" (click)="filtroTexto = ''" aria-label="Limpiar búsqueda">✕</button>
+          <button class="btn-clear" (click)="filtroTexto = ''; filtrar()" aria-label="Limpiar búsqueda">✕</button>
         }
       </div>
 
       @if (tipo) {
         <div class="filtros-pestana">
-          <select [(ngModel)]="filtroPago" aria-label="Pago">
-            <option value="todas">Pagadas y pendientes</option>
+          <select [(ngModel)]="filtroPago" (ngModelChange)="filtrar()" aria-label="Pago">
+            <option value="">Pagadas y pendientes</option>
             <option value="pendientes">Pendientes de pago</option>
             <option value="pagadas">Pagadas</option>
           </select>
-          <select [(ngModel)]="filtroTablero" aria-label="Tablero">
+          <select [(ngModel)]="filtroTablero" (ngModelChange)="filtrar()" aria-label="Tablero">
             <option value="">Todos los tableros</option>
-            @for (t of tablerosOrigen; track t) { <option [value]="t">{{ t }}</option> }
+            @for (t of tablerosOrigen; track t.id) { <option [value]="t.id">{{ t.nombre }}</option> }
           </select>
         </div>
       } @else if (tableroActual) {
         <label class="filter-toggle">
-          <input type="checkbox" [(ngModel)]="verSoloDeEsteTablero" />
+          <input type="checkbox" [(ngModel)]="verSoloDeEsteTablero" (ngModelChange)="filtrar()" />
           <span>Solo de <strong>{{ tableroActual.general ? 'todos los talleres' : tableroActual.nombre }}</strong></span>
         </label>
       }
@@ -87,7 +88,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (t of archivadas; track t.id) {
+          @for (t of listado.tarjetas; track t.id) {
             <tr>
               <!-- Check redondo completado / archivado -->
               <td class="col-check">
@@ -159,7 +160,7 @@
                       ↩ Restaurar
                     </button>
                   }
-                  <button class="btn-delete" (click)="eliminarPermanente(t.id)" title="Eliminar definitivamente">
+                  <button class="btn-delete" (click)="eliminarPermanente(t)" title="Eliminar definitivamente">
                     🗑️
                   </button>
                 </div>
@@ -170,12 +171,12 @@
             <tr>
               <td [attr.colspan]="tipo ? 9 : 7" class="empty-cell">
                 <div class="empty-state">
-                  @if (cargando) {
+                  @if (listado.cargando) {
                     <p>Cargando tarjetas…</p>
-                  } @else if (hayError) {
+                  } @else if (listado.hayError) {
                     <p>No se han podido cargar las tarjetas completadas.</p>
-                    <button class="btn-restore" (click)="cargar()">Reintentar</button>
-                  } @else if (tipo && hayFiltros) {
+                    <button class="btn-restore" (click)="listado.reintentar()">Reintentar</button>
+                  } @else if (hayFiltros) {
                     <p>Ninguna tarjeta coincide con los filtros.</p>
                   } @else {
                     <span class="empty-icon">📭</span>
@@ -188,6 +189,15 @@
           }
         </tbody>
       </table>
+      @if (listado.tarjetas.length < listado.total) {
+        <div class="mas">
+          @if (listado.hayError) { <span>No se han podido cargar más.</span> }
+          <span>{{ listado.tarjetas.length }} de {{ listado.total }}</span>
+          <button type="button" class="btn-restore" [disabled]="listado.cargando" (click)="listado.cargarMas()">
+            {{ listado.cargando ? 'Cargando…' : 'Cargar más' }}
+          </button>
+        </div>
+      }
     </div>
 
   </div>

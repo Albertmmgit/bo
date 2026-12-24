@@ -28,6 +28,7 @@ export class HomeComponent {
       { label: 'Rentings', icon: '🚗', route: '/rentings', visible: auth.puedeVer('renting') },
       { label: 'Carrocería', icon: '🔧', route: '/carroceria', visible: auth.puedeVer('carroceria') },
       { label: 'Garantías', icon: '🛡️', route: '/garantias', visible: auth.puedeVer('garantias') },
+      { label: 'Facturas pendientes', icon: '🧾', route: '/facturas', visible: auth.puedeVer('renting') || auth.puedeVer('carroceria') },
       { label: 'Equipo', icon: '👥', route: '/equipo', visible: auth.puedeVerInformes() },
       { label: 'Informes', icon: '📊', route: '/informes', visible: auth.puedeVerInformes() },
       { label: 'Administración', icon: '⚙️', route: '/administracion', visible: auth.esAdminGeneral() },

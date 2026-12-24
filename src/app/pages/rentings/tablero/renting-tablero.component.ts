@@ -18,6 +18,7 @@ import { TableroSyncService } from '../../../shared/services/tablero-sync.servic
 import { nuevoId } from '../../../shared/utils/nuevo-id';
 import { insertarPorFecha, moverTarjeta } from '../../../shared/utils/mover-tarjeta';
 import { NotificacionService } from '../../../shared/services/notificacion.service';
+import { ListaEmpresasComponent } from '../../../shared/components/lista-empresas/lista-empresas.component';
 import { PlazoComponent } from '../../../shared/components/plazo/plazo.component';
 import { AuthService } from '../../../core/services/auth.service';
 
@@ -25,6 +26,7 @@ import { AuthService } from '../../../core/services/auth.service';
   selector: 'app-renting-tablero',
   standalone: true,
   imports: [
+    ListaEmpresasComponent,
     CommonModule,
     FormsModule,
     DragDropModule,
@@ -74,6 +76,7 @@ export class RentingTableroComponent implements OnInit {
   nuevaDescTarjeta: string = '';
   nuevaDescDetalleTarjeta: string = '';
   nuevaPrioridadTarjeta: Prioridad = 'media';
+  nuevaEmpresaTarjeta = '';
   nuevasEtiquetasSeleccionadas: Etiqueta[] = [];
   nuevoTaller = '';
 
@@ -107,7 +110,7 @@ export class RentingTableroComponent implements OnInit {
 
   get totalArchivadas(): number {
     if (!this.tablero) return 0;
-    return this.archivadasService.getArchivadasPorTablero(this.tablero).length;
+    return this.archivadasService.getTotal(this.tablero.id);
   }
 
   get todasLasEtiquetas(): Etiqueta[] {
@@ -143,6 +146,7 @@ export class RentingTableroComponent implements OnInit {
           this.tablero = tablero;
           this.filtroTaller = '';
           this.entrada$.next();
+          if (tablero) this.archivadasService.cargarTotal(tablero.id);
         }
         if (id && tarjetaId) {
           this.abrirDesdeNotificacion(id, tarjetaId);
@@ -167,14 +171,36 @@ export class RentingTableroComponent implements OnInit {
         if (tarjeta && this.tablero) {
           this.sync.abrirTarjeta(tarjeta);
           this.tarjetaSeleccionada = tarjeta;
+          this.limpiarUrl();
         } else {
-          this.notificacionService.mostrarAviso({
-            texto: 'No se ha podido abrir la tarjeta. Puede que se haya archivado o eliminado.'
-          });
+          this.abrirCompletada(tarjetaId);
         }
-        // Limpiar la URL permite volver a abrir la misma notificación
-        this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
       });
+  }
+
+  /** Si ya está completada, se abre en las facturas. */
+  private abrirCompletada(tarjetaId: string): void {
+    this.archivadasService
+      .obtener(tarjetaId)
+      .pipe(
+        catchError(() => of(undefined)),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(completada => {
+        if (completada) {
+          this.router.navigate(['/facturas'], { queryParams: { tarjeta: tarjetaId }, replaceUrl: true });
+          return;
+        }
+        this.notificacionService.mostrarAviso({
+          texto: 'No se ha podido abrir la tarjeta. Puede que se haya eliminado.'
+        });
+        this.limpiarUrl();
+      });
+  }
+
+  /** Permite volver a abrir la misma notificación. */
+  private limpiarUrl(): void {
+    this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
   }
 
   // ── Archivar Tarjeta con Check Redondo ────────────────────────────────────
@@ -308,6 +334,7 @@ export class RentingTableroComponent implements OnInit {
     this.nuevaDescTarjeta = '';
     this.nuevaDescDetalleTarjeta = '';
     this.nuevaPrioridadTarjeta = 'media';
+    this.nuevaEmpresaTarjeta = '';
     this.nuevasEtiquetasSeleccionadas = [];
     this.nuevoTaller = this.filtroTaller;
     this.modalCrearTarjetaAbierto = true;
@@ -334,6 +361,7 @@ export class RentingTableroComponent implements OnInit {
       descripcion: this.nuevaDescTarjeta.trim(),
       descripcionDetalle: this.nuevaDescDetalleTarjeta.trim(),
       prioridad: this.nuevaPrioridadTarjeta,
+      empresa: this.nuevaEmpresaTarjeta.trim(),
       etiquetas: this.nuevasEtiquetasSeleccionadas.map(e => ({ ...e })),
       comentarios: [],
       fechaCreacion: new Date(),

@@ -59,7 +59,7 @@
   </div>
 
   @if (dashboard) {
-    <app-panel-dashboard [datos]="dashboard" />
+    <app-panel-dashboard [class.calculando]="calculando" [datos]="dashboard" />
   } @else {
     <div class="aviso">
       @if (hayError) {

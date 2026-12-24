@@ -1,11 +1,13 @@
-import { Component, Input, OnInit, Output, EventEmitter, inject } from '@angular/core';
+import { Component, Input, OnDestroy, OnInit, Output, EventEmitter, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Tarjeta, Tablero } from '../../../pages/carroceria/models/tablero.model';
+import { Tablero } from '../../../pages/carroceria/models/tablero.model';
 import { TipoTablero } from '../../services/incidencias-tarjeta.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificacionService } from '../../services/notificacion.service';
-import { TarjetaArchivadaService } from '../../services/tarjeta-archivada.service';
+import { TableroSyncService } from '../../services/tablero-sync.service';
+import { ResumenCompletadas, TarjetaArchivadaService, TarjetaCompletada } from '../../services/tarjeta-archivada.service';
+import { ListadoCompletadas } from '../../utils/listado-completadas';
 
 /**
  * Tabla de tarjetas completadas. Con `tableroActual` es la ventana flotante de un tablero;
@@ -18,10 +20,11 @@ import { TarjetaArchivadaService } from '../../services/tarjeta-archivada.servic
   templateUrl: './tarjetas-archivadas.component.html',
   styleUrl: './tarjetas-archivadas.component.scss'
 })
-export class TarjetasArchivadasComponent implements OnInit {
+export class TarjetasArchivadasComponent implements OnInit, OnDestroy {
   private archivadasService = inject(TarjetaArchivadaService);
   private notificacionService = inject(NotificacionService);
   private auth = inject(AuthService);
+  private sync = inject(TableroSyncService);
 
   @Input() tableroActual?: Tablero;
   @Input() tipo?: TipoTablero;
@@ -31,11 +34,14 @@ export class TarjetasArchivadasComponent implements OnInit {
 
   filtroTexto: string = '';
   verSoloDeEsteTablero: boolean = true;
-  filtroPago: 'todas' | 'pendientes' | 'pagadas' = 'todas';
+  filtroPago: '' | 'pendientes' | 'pagadas' = '';
+  /** Id del tablero. */
   filtroTablero = '';
 
-  cargando = false;
-  hayError = false;
+  listado = new ListadoCompletadas(this.archivadasService, () => this.sync.todoGuardado());
+  /** Solo en la pestaña. */
+  pendientesPago: number | null = null;
+  tablerosOrigen: ResumenCompletadas['tableros'] = [];
   /** Ids con un cambio de pago en curso. */
   guardandoPago = new Set<string>();
 
@@ -45,73 +51,53 @@ export class TarjetasArchivadasComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    if (this.tipo) this.cargar();
+    this.filtrar();
+    if (this.tipo) this.cargarResumen();
   }
 
-  cargar(): void {
-    this.cargando = true;
-    this.hayError = false;
-    this.archivadasService.cargarDesdeServidor().subscribe({
-      next: () => (this.cargando = false),
-      error: () => {
-        this.cargando = false;
-        this.hayError = true;
-      }
+  ngOnDestroy(): void {
+    this.listado.cancelar();
+  }
+
+  private cargarResumen(): void {
+    this.archivadasService.resumen().subscribe({
+      next: ({ tableros }) =>
+        (this.tablerosOrigen = tableros
+          .filter(t => t.seccion === this.tipo)
+          .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }))),
+      error: () => {} // Sin él se puede consultar el listado
+    });
+    this.archivadasService.listar({ seccion: this.tipo, pago: 'pendientes' }).subscribe({
+      next: ({ total }) => (this.pendientesPago = total),
+      error: () => {}
     });
   }
 
-  /** Completadas del módulo, sin filtrar. Vacío hasta que llegan del servidor. */
-  private get delModulo(): Tarjeta[] {
-    if (this.cargando || this.hayError) return [];
-    return this.archivadasService
-      .getArchivadas()
-      .filter(t => !!t.origenTableroId?.startsWith('r') === (this.tipo === 'renting'));
-  }
-
-  get pendientesPago(): number {
-    return this.delModulo.filter(t => !t.fechaPago).length;
-  }
-
-  get tablerosOrigen(): string[] {
-    return [...new Set(this.delModulo.map(t => t.origenTableroNombre ?? ''))].filter(Boolean).sort();
-  }
-
   get hayFiltros(): boolean {
-    return !!this.filtroTexto.trim() || this.filtroPago !== 'todas' || !!this.filtroTablero;
+    return !!this.filtroTexto.trim() || !!this.filtroPago || !!this.filtroTablero;
   }
 
-  get archivadas(): Tarjeta[] {
-    let lista: Tarjeta[];
-    if (this.tipo) {
-      lista = this.delModulo.filter(
-        t =>
-          (this.filtroPago === 'todas' || !!t.fechaPago === (this.filtroPago === 'pagadas')) &&
-          (!this.filtroTablero || t.origenTableroNombre === this.filtroTablero)
-      );
-    } else {
-      lista =
-        this.verSoloDeEsteTablero && this.tableroActual
-          ? this.archivadasService.getArchivadasPorTablero(this.tableroActual)
-          : this.archivadasService.getArchivadas();
-    }
-
-    const q = this.filtroTexto.trim().toLowerCase();
-    if (!q) return lista;
-    return lista.filter(t =>
-      t.titulo.toLowerCase().includes(q) ||
-      t.descripcion?.toLowerCase().includes(q) ||
-      t.origenColumnaNombre?.toLowerCase().includes(q) ||
-      t.factura?.toLowerCase().includes(q) ||
-      t.etiquetas.some(e => e.texto.toLowerCase().includes(q))
+  /** Con `espera`, mientras se escribe. */
+  filtrar(espera = 0): void {
+    this.listado.cargar(
+      {
+        texto: this.filtroTexto.trim(),
+        ...(this.tipo
+          ? { seccion: this.tipo, pago: this.filtroPago, tableroId: this.filtroTablero }
+          : { tableroId: this.verSoloDeEsteTablero ? this.tableroActual?.id : '' })
+      },
+      espera
     );
   }
 
-  cambiarPago(tarjeta: Tarjeta, casilla: HTMLInputElement): void {
+  cambiarPago(tarjeta: TarjetaCompletada, casilla: HTMLInputElement): void {
     const pagada = casilla.checked;
     this.guardandoPago.add(tarjeta.id);
     this.archivadasService.marcarPago(tarjeta, pagada).subscribe({
       next: () => {
         this.guardandoPago.delete(tarjeta.id);
+        if (this.pendientesPago !== null) this.pendientesPago += pagada ? -1 : 1;
+        if (this.filtroPago) this.listado.quitar(tarjeta.id);
         this.notificacionService.mostrarAviso({
           texto: `${pagada ? 'Marcada como pagada' : 'Pago desmarcado'}: ${tarjeta.titulo}`
         });
@@ -125,18 +111,29 @@ export class TarjetasArchivadasComponent implements OnInit {
   }
 
   /** En la ventana, el tablero abierto; en la pestaña, el de origen si sigue existiendo. */
-  tableroDestino(tarjeta: Tarjeta): Tablero | undefined {
+  tableroDestino(tarjeta: TarjetaCompletada): Tablero | undefined {
     return this.tipo ? this.tableros.find(t => t.id === tarjeta.origenTableroId) : this.tableroActual;
   }
 
-  restaurar(tarjeta: Tarjeta, destino: Tablero): void {
+  restaurar(tarjeta: TarjetaCompletada, destino: Tablero): void {
+    this.alQuitar(tarjeta);
     this.archivadasService.restaurarTarjeta(tarjeta, destino);
   }
 
-  eliminarPermanente(id: string): void {
+  eliminarPermanente(tarjeta: TarjetaCompletada): void {
     if (confirm('¿Eliminar definitivamente esta tarjeta archivada?')) {
-      this.archivadasService.eliminarDefinitivamente(id);
+      this.alQuitar(tarjeta);
+      const { tableroActual } = this;
+      const deEste = tableroActual?.general
+        ? tarjeta.origenTableroId?.startsWith('r')
+        : tarjeta.origenTableroId === tableroActual?.id;
+      this.archivadasService.eliminarDefinitivamente(tarjeta.id, deEste ? tableroActual?.id : undefined);
     }
+  }
+
+  private alQuitar(tarjeta: TarjetaCompletada): void {
+    this.listado.quitar(tarjeta.id);
+    if (this.pendientesPago !== null && !tarjeta.fechaPago) this.pendientesPago--;
   }
 
   formatearFecha(fecha?: Date): string {

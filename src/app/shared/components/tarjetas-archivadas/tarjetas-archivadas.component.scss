@@ -389,3 +389,14 @@
 
   &--hecho { background: var(--color-success-bg); color: var(--color-success-text); }
 }
+
+.mas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.9rem;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}

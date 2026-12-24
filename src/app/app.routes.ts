@@ -63,6 +63,12 @@ export const routes: Routes = [
           import('./pages/garantias/garantias.component').then(m => m.GarantiasComponent)
       },
       {
+        path: 'facturas',
+        canActivate: [permisoGuard(auth => auth.puedeVer('renting') || auth.puedeVer('carroceria'))],
+        loadComponent: () =>
+          import('./pages/facturas/facturas.component').then(m => m.FacturasComponent)
+      },
+      {
         path: 'equipo',
         canActivate: [permisoGuard(auth => auth.puedeVerInformes())],
         loadComponent: () =>

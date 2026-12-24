@@ -8,7 +8,6 @@ import { environment } from '../../../environments/environment';
 import { cambiarEtiqueta } from '../utils/etiquetas';
 import { NotificacionService } from './notificacion.service';
 import { TableroSyncService } from './tablero-sync.service';
-import { TarjetaArchivadaService } from './tarjeta-archivada.service';
 
 /** Catálogo de etiquetas. Lo que se muestra es siempre lo que hay guardado en el servidor. */
 @Injectable({ providedIn: 'root' })
@@ -90,6 +89,6 @@ export class EtiquetaService {
       ...this.injector.get(RentingTableroService).getTableros()
     ];
     const activas = tableros.flatMap(t => t.columnas.flatMap(c => c.tarjetas));
-    cambiarEtiqueta([...activas, ...this.injector.get(TarjetaArchivadaService).getArchivadas()], anterior, nueva);
+    cambiarEtiqueta(activas, anterior, nueva);
   }
 }

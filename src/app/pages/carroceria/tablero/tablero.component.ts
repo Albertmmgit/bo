@@ -18,6 +18,7 @@ import { TableroSyncService } from '../../../shared/services/tablero-sync.servic
 import { nuevoId } from '../../../shared/utils/nuevo-id';
 import { insertarPorFecha, moverTarjeta } from '../../../shared/utils/mover-tarjeta';
 import { NotificacionService } from '../../../shared/services/notificacion.service';
+import { ListaEmpresasComponent } from '../../../shared/components/lista-empresas/lista-empresas.component';
 import { PlazoComponent } from '../../../shared/components/plazo/plazo.component';
 import { AuthService } from '../../../core/services/auth.service';
 
@@ -25,6 +26,7 @@ import { AuthService } from '../../../core/services/auth.service';
   selector: 'app-tablero',
   standalone: true,
   imports: [
+    ListaEmpresasComponent,
     CommonModule,
     FormsModule,
     DragDropModule,
@@ -76,6 +78,7 @@ export class TableroComponent implements OnInit {
   nuevaDescTarjeta: string = '';
   nuevaDescDetalleTarjeta: string = '';
   nuevaPrioridadTarjeta: Prioridad = 'media';
+  nuevaEmpresaTarjeta = '';
   nuevaFacturaTarjeta: string = '';
   nuevoMetodoTramitacionTarjeta: string = '';
   nuevasEtiquetasSeleccionadas: Etiqueta[] = [];
@@ -100,7 +103,7 @@ export class TableroComponent implements OnInit {
 
   get totalArchivadas(): number {
     if (!this.tablero) return 0;
-    return this.archivadasService.getArchivadasPorTablero(this.tablero).length;
+    return this.archivadasService.getTotal(this.tablero.id);
   }
 
   get todasLasEtiquetas(): Etiqueta[] {
@@ -135,6 +138,7 @@ export class TableroComponent implements OnInit {
           this.tarjetaSeleccionada = null;
           this.tablero = tablero;
           this.entrada$.next();
+          if (tablero) this.archivadasService.cargarTotal(tablero.id);
         }
         if (id && tarjetaId) {
           this.abrirDesdeNotificacion(id, tarjetaId);
@@ -159,14 +163,36 @@ export class TableroComponent implements OnInit {
         if (tarjeta && this.tablero) {
           this.sync.abrirTarjeta(tarjeta);
           this.tarjetaSeleccionada = tarjeta;
+          this.limpiarUrl();
         } else {
-          this.notificacionService.mostrarAviso({
-            texto: 'No se ha podido abrir la tarjeta. Puede que se haya archivado o eliminado.'
-          });
+          this.abrirCompletada(tarjetaId);
         }
-        // Limpiar la URL permite volver a abrir la misma notificación
-        this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
       });
+  }
+
+  /** Si ya está completada, se abre en las facturas. */
+  private abrirCompletada(tarjetaId: string): void {
+    this.archivadasService
+      .obtener(tarjetaId)
+      .pipe(
+        catchError(() => of(undefined)),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(completada => {
+        if (completada) {
+          this.router.navigate(['/facturas'], { queryParams: { tarjeta: tarjetaId }, replaceUrl: true });
+          return;
+        }
+        this.notificacionService.mostrarAviso({
+          texto: 'No se ha podido abrir la tarjeta. Puede que se haya eliminado.'
+        });
+        this.limpiarUrl();
+      });
+  }
+
+  /** Permite volver a abrir la misma notificación. */
+  private limpiarUrl(): void {
+    this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
   }
 
   // ── Archivar Tarjeta con Check Redondo ────────────────────────────────────
@@ -331,6 +357,7 @@ export class TableroComponent implements OnInit {
     this.nuevaDescTarjeta = '';
     this.nuevaDescDetalleTarjeta = '';
     this.nuevaPrioridadTarjeta = 'media';
+    this.nuevaEmpresaTarjeta = '';
     this.nuevaFacturaTarjeta = '';
     this.nuevoMetodoTramitacionTarjeta = '';
     this.nuevasEtiquetasSeleccionadas = [];
@@ -356,6 +383,7 @@ export class TableroComponent implements OnInit {
       descripcion: this.nuevaDescTarjeta.trim(),
       descripcionDetalle: this.nuevaDescDetalleTarjeta.trim(),
       prioridad: this.nuevaPrioridadTarjeta,
+      empresa: this.nuevaEmpresaTarjeta.trim(),
       factura: this.nuevaFacturaTarjeta.trim() || undefined,
       metodoTramitacion: this.nuevoMetodoTramitacionTarjeta.trim() || undefined,
       etiquetas: this.nuevasEtiquetasSeleccionadas.map(e => ({ ...e })),

@@ -370,6 +370,18 @@
             </div>
           </div>
           <div class="form-group">
+            <label for="empresa-tarjeta">Empresa</label>
+            <input
+              type="text"
+              id="empresa-tarjeta"
+              maxlength="150"
+              list="lista-empresas"
+              placeholder="A quién se factura: renting, aseguradora, cliente…"
+              [(ngModel)]="nuevaEmpresaTarjeta"
+            />
+            <app-lista-empresas />
+          </div>
+          <div class="form-group">
             <label>Etiquetas</label>
             <div class="etq-chips-selector">
               @for (etq of todasLasEtiquetas; track etq.id) {

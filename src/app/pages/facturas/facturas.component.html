@@ -1,0 +1,214 @@
+<div class="facturas">
+  <header>
+    <h1>🧾 Facturas pendientes</h1>
+    <p>Tarjetas completadas de {{ variasSecciones ? 'Rentings y Carrocería' : 'tu sección' }}. Al marcarlas como pagadas salen de esta lista.</p>
+  </header>
+
+  @if (resumen; as r) {
+    <div class="resumen">
+      <div class="dato"><span>Pendientes de pago</span><strong class="dato--aviso">{{ r.pendientes }}</strong></div>
+      <div class="dato"><span>Pendientes sin número de factura</span><strong>{{ r.sinNumero }}</strong></div>
+      <div class="dato"><span>La que más tiempo lleva esperando</span><strong>{{ diasMasAntigua }}</strong></div>
+    </div>
+  }
+
+  <div class="filtros">
+    <label class="filtros__texto">
+      Buscar
+      <input type="search" [(ngModel)]="filtros.texto" (ngModelChange)="filtrar(300)" placeholder="Tarjeta, vehículo, factura…" />
+    </label>
+    <label>
+      Pago
+      <select [(ngModel)]="filtros.pago" (ngModelChange)="filtrar()">
+        <option value="pendientes">No pagadas</option>
+        <option value="pagadas">Pagadas</option>
+        <option value="">Todas</option>
+      </select>
+    </label>
+    @if (variasSecciones) {
+      <label>
+        Módulo
+        <select [(ngModel)]="filtros.seccion" (ngModelChange)="cambiarSeccion()">
+          <option value="">Rentings y Carrocería</option>
+          <option value="renting">Rentings</option>
+          <option value="carroceria">Carrocería</option>
+        </select>
+      </label>
+    }
+    <label>
+      Taller
+      <select [(ngModel)]="filtros.tableroId" (ngModelChange)="filtrar()">
+        <option value="">Todos</option>
+        @for (t of tableros; track t.id) { <option [value]="t.id">{{ t.nombre }}</option> }
+      </select>
+    </label>
+    <label>
+      Empresa
+      <select [(ngModel)]="filtros.empresa" (ngModelChange)="filtrar()">
+        <option value="">Todas</option>
+        @for (e of empresas; track e) { <option [value]="e">{{ e }}</option> }
+        <option [value]="SIN_EMPRESA">Sin indicar</option>
+      </select>
+    </label>
+    <label>
+      Completada desde
+      <input type="date" [(ngModel)]="filtros.desde" (ngModelChange)="filtrar()" [max]="filtros.hasta" />
+    </label>
+    <label>
+      Hasta
+      <input type="date" [(ngModel)]="filtros.hasta" (ngModelChange)="filtrar()" [min]="filtros.desde" />
+    </label>
+    @if (hayFiltros) {
+      <button type="button" class="boton" (click)="quitarFiltros()">Quitar filtros</button>
+    }
+    <span class="filtros__total">{{ listado.total }}{{ resumen ? ' de ' + resumen.total : '' }}</span>
+  </div>
+
+  <div class="tabla">
+    <table>
+      <thead>
+        <tr>
+          <th>Pago</th>
+          <th>Tarjeta</th>
+          <th>Taller</th>
+          <th>Empresa</th>
+          <th>Nº factura</th>
+          <th>Tramitación</th>
+          <th>Completada</th>
+          <th>Comentarios</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (f of listado.tarjetas; track f.id) {
+          <tr>
+            <td>
+              <label class="pago" [class.pago--hecho]="f.fechaPago">
+                <input
+                  type="checkbox"
+                  [checked]="!!f.fechaPago"
+                  [disabled]="!puedeEditar(f) || guardandoPago.has(f.id)"
+                  [attr.aria-label]="'Pagada: ' + f.titulo"
+                  (change)="cambiarPago(f, casilla)"
+                  #casilla
+                />
+                {{ f.fechaPago ? 'Pagada' : 'Pendiente' }}
+              </label>
+              @if (f.fechaPago) {
+                <small>{{ f.fechaPago | date: 'dd/MM/yyyy' }}{{ f.pagadaPor ? ' · ' + f.pagadaPor : '' }}</small>
+              }
+            </td>
+            <td>
+              <button type="button" class="enlace" (click)="abrir(f)">{{ f.titulo }}</button>
+              <small>{{ f.descripcion }}</small>
+            </td>
+            <td>
+              {{ f.origenTableroNombre || '—' }}
+              <small>{{ seccionDe(f) === 'renting' ? 'Rentings' : 'Carrocería' }}</small>
+            </td>
+            <td>{{ f.empresa || '—' }}</td>
+            <td>
+              @if (f.factura) {
+                <strong class="numero">{{ f.factura }}</strong>
+              } @else {
+                <span class="falta">Sin número</span>
+              }
+            </td>
+            <td>{{ f.metodoTramitacion || '—' }}</td>
+            <td class="fecha">
+              {{ f.fechaArchivado | date: 'dd/MM/yyyy' }}
+              @if (!f.fechaPago) {
+                <small>{{ dias(f.fechaArchivado) === 0 ? 'Hoy' : 'Hace ' + dias(f.fechaArchivado) + (dias(f.fechaArchivado) === 1 ? ' día' : ' días') }}</small>
+              }
+            </td>
+            <td class="comentario">
+              @if (f.ultimoComentario; as c) {
+                <button type="button" class="comentario__texto" [title]="c.texto" (click)="abrir(f)">{{ c.texto }}</button>
+                <small>{{ c.autor }} · {{ c.fecha | date: 'dd/MM/yyyy' }} · 💬 {{ f.numComentarios }}</small>
+              } @else {
+                <button type="button" class="boton" (click)="abrir(f)">💬 Comentar</button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="8" class="vacio">
+              @if (listado.cargando) {
+                Cargando facturas…
+              } @else if (listado.hayError) {
+                No se han podido cargar las facturas.
+                <button type="button" class="boton" (click)="listado.reintentar()">Reintentar</button>
+              } @else if (hayFiltros) {
+                Ninguna factura coincide con los filtros.
+              } @else {
+                No hay facturas pendientes. Al completar una tarjeta aparecerá aquí.
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (listado.tarjetas.length < listado.total) {
+      <div class="mas">
+        @if (listado.hayError) { <span>No se han podido cargar más.</span> }
+        <span>{{ listado.tarjetas.length }} de {{ listado.total }}</span>
+        <button type="button" class="boton" [disabled]="listado.cargando" (click)="listado.cargarMas()">
+          {{ listado.cargando ? 'Cargando…' : 'Cargar más' }}
+        </button>
+      </div>
+    }
+  </div>
+</div>
+
+@if (abierta; as f) {
+  <div class="fondo" (mousedown)="cerrar()">
+    <section class="detalle" role="dialog" aria-modal="true" aria-labelledby="detalle-titulo" (mousedown)="$event.stopPropagation()">
+      <header class="detalle__cabecera">
+        <div>
+          <h2 id="detalle-titulo">{{ f.titulo }}</h2>
+          <small>{{ f.origenTableroNombre }}{{ f.descripcion ? ' · ' + f.descripcion : '' }}</small>
+        </div>
+        <button type="button" class="cerrar" aria-label="Cerrar" (click)="cerrar()">✕</button>
+      </header>
+
+      <form class="datos" (ngSubmit)="guardarDatos(f)">
+        <label>
+          Nº factura
+          <input type="text" name="factura" maxlength="120" [(ngModel)]="borrador.factura" [readonly]="!puedeEditar(f)" />
+        </label>
+        <label>
+          Forma de tramitación
+          <input type="text" name="metodo" maxlength="150" [(ngModel)]="borrador.metodoTramitacion" [readonly]="!puedeEditar(f)" />
+        </label>
+        <label class="datos__empresa">
+          Empresa
+          <input type="text" name="empresa" maxlength="150" list="lista-empresas" [(ngModel)]="borrador.empresa" [readonly]="!puedeEditar(f)" />
+        </label>
+        @if (puedeEditar(f)) {
+          <app-lista-empresas />
+          <button type="submit" class="boton boton--principal" [disabled]="!hayCambios || guardandoDatos">
+            {{ guardandoDatos ? 'Guardando…' : datosGuardados && !hayCambios ? '✓ Guardado' : 'Guardar' }}
+          </button>
+        }
+        @if (errorDatos) { <p class="error" role="alert">{{ errorDatos }}</p> }
+      </form>
+
+      @if (comentarios) {
+        <app-comentarios-panel
+          class="detalle__comentarios"
+          [seccion]="seccionDe(f)"
+          [tableroId]="f.origenTableroId"
+          [comentarios]="comentarios"
+          [guardar]="guardarComentario"
+          [valoresPlantilla]="valoresPlantilla(f)"
+        />
+      } @else if (errorComentarios) {
+        <p class="vacio">
+          No se han podido cargar los comentarios.
+          <button type="button" class="boton" (click)="cargarComentarios(f)">Reintentar</button>
+        </p>
+      } @else {
+        <p class="vacio">Cargando comentarios…</p>
+      }
+    </section>
+  </div>
+}

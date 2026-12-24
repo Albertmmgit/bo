@@ -2,18 +2,16 @@ import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
+import { EMPTY, Subject, catchError, forkJoin, of, switchMap } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { Dashboard } from '../../shared/components/panel-dashboard/dashboard.model';
 import { PanelDashboardComponent } from '../../shared/components/panel-dashboard/panel-dashboard.component';
 import { IncidenciasTarjetaService } from '../../shared/services/incidencias-tarjeta.service';
-import { TarjetaArchivadaService } from '../../shared/services/tarjeta-archivada.service';
 import { TableroService } from '../carroceria/services/tablero.service';
 import { GarantiasService } from '../garantias/services/garantias.service';
 import { IncidenciasService } from '../garantias/services/incidencias.service';
 import { RentingTableroService } from '../rentings/services/renting-tablero.service';
 import {
-  Estancia,
   Expediente,
   Incidencia,
   Orden,
@@ -28,10 +26,9 @@ import {
   incidenciaDeGarantia,
   incidenciaDeTarjeta,
   nombreTaller,
-  ordenCompletada,
   ordenesActivas
 } from './informes-dashboards';
-import { InformesService } from './informes.service';
+import { InformeColumnas, InformesService, ResumenCompletadas } from './informes.service';
 
 const INFORMES = [
   { id: 'global', titulo: '🌐 Visión global', actividad: 'Resumen' },
@@ -53,7 +50,6 @@ type Periodo = 'todo' | 'semana' | 'mes' | 'trimestre' | 'ano' | 'personalizado'
   styleUrl: './informes.component.scss'
 })
 export class InformesComponent implements OnInit {
-  private archivadasService = inject(TarjetaArchivadaService);
   private carroceriaService = inject(TableroService);
   private rentingService = inject(RentingTableroService);
   private garantiasService = inject(GarantiasService);
@@ -85,19 +81,41 @@ export class InformesComponent implements OnInit {
   dashboard: Dashboard | null = null;
   grupos: string[] = [];
 
+  /** Tarjetas en curso: las completadas las resume el servidor. */
   private ordenes: Orden[] = [];
   private expedientes: Expediente[] = [];
   private incidencias: Incidencia[] = [];
-  private estancias: Estancia[] = [];
+  private datosCargados = false;
+  /** Cada cambio de informe o de filtros; si llega otro, el anterior ya no interesa. */
+  private calculo$ = new Subject<void>();
+  calculando = false;
 
   ngOnInit(): void {
+    this.calculo$
+      .pipe(
+        switchMap(() => {
+          this.calculando = true;
+          return this.pedirTotales().pipe(
+            catchError(() => {
+              this.fallo();
+              return EMPTY;
+            })
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(({ completadas, columnas }) => {
+        this.calculando = false;
+        this.cargando = false;
+        this.mostrar(completadas, columnas);
+      });
     // En la URL para poder enlazar un informe y volver a él con "atrás"
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       this.informe = this.informes.find(i => i.id === params.get('informe')) ?? this.informes[0];
       const vista = VISTAS.find(v => v === params.get('vista')) ?? 'actividad';
       this.vista = vista === 'tiempos' && !this.conTiempos ? 'actividad' : vista;
       this.grupo = '';
-      if (this.dashboard) this.calcular();
+      this.calcular();
     });
     this.cargar();
   }
@@ -116,21 +134,17 @@ export class InformesComponent implements OnInit {
     forkJoin({
       renting: renting ? this.rentingService.cargarDesdeServidor() : of([]),
       carroceria: carroceria ? this.carroceriaService.cargarDesdeServidor() : of([]),
-      archivadas: this.archivadasService.cargarDesdeServidor(),
       incRenting: renting ? this.incidenciasTarjeta.listar('renting') : of([]),
       incCarroceria: carroceria ? this.incidenciasTarjeta.listar('carroceria') : of([]),
       expedientes: garantias ? this.garantiasService.obtenerExpedientes() : of([]),
-      estancias: renting ? this.informesService.tiemposRenting() : of([]),
       incGarantias: garantias ? this.incidenciasGarantia.obtener() : of([])
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: d => {
-          this.cargando = false;
           this.ordenes = [
             ...ordenesActivas(this.rentingService.getTableros(), 'Renting'),
-            ...ordenesActivas(this.carroceriaService.getTableros(), 'Carrocería'),
-            ...d.archivadas.map(ordenCompletada)
+            ...ordenesActivas(this.carroceriaService.getTableros(), 'Carrocería')
           ];
           this.expedientes = d.expedientes.map(datos => ({
             datos,
@@ -141,15 +155,18 @@ export class InformesComponent implements OnInit {
             ...[...d.incRenting, ...d.incCarroceria].map(incidenciaDeTarjeta),
             ...d.incGarantias.map(incidenciaDeGarantia)
           ];
-          this.estancias = d.estancias.map(estanciaDe);
+          this.datosCargados = true;
           this.calcular();
         },
-        error: () => {
-          this.cargando = false;
-          this.hayError = true;
-          this.dashboard = null;
-        }
+        error: () => this.fallo()
       });
+  }
+
+  private fallo(): void {
+    this.cargando = false;
+    this.calculando = false;
+    this.hayError = true;
+    this.dashboard = null;
   }
 
   /** Renting mide cada columna; Carrocería, solo de la creación al final. */
@@ -170,13 +187,38 @@ export class InformesComponent implements OnInit {
   }
 
   calcular(): void {
+    if (this.datosCargados) this.calculo$.next();
+  }
+
+  private pedirTotales() {
+    const { id } = this.informe;
+    const [desde, hasta] = this.rango();
+    const filtros = {
+      seccion: id === 'renting' || id === 'carroceria' ? id : undefined,
+      tablero: this.grupo,
+      desde,
+      hasta
+    };
+    return forkJoin({
+      completadas: this.esGarantias ? of(null) : this.informesService.completadas(filtros),
+      columnas:
+        id === 'renting' && this.vista === 'tiempos' ? this.informesService.columnasRenting(filtros) : of(null)
+    });
+  }
+
+  private mostrar(completadas: ResumenCompletadas | null, columnas: InformeColumnas | null): void {
     const modulo = 'modulo' in this.informe ? this.informe.modulo : null;
     const ordenes = this.ordenes.filter(o => !modulo || o.modulo === modulo);
     const expedientes = !modulo || modulo === 'Garantías' ? this.expedientes : [];
     const incidencias = this.incidencias.filter(i => !modulo || i.modulo === modulo);
 
     this.grupos = modulo
-      ? [...new Set([...ordenes, ...expedientes, ...incidencias].map(x => x.grupo))].sort()
+      ? [
+          ...new Set([
+            ...[...ordenes, ...expedientes, ...incidencias].map(x => x.grupo),
+            ...(completadas?.tableros ?? [])
+          ])
+        ].sort()
       : [];
 
     const [inicio, fin] = this.rango();
@@ -190,13 +232,14 @@ export class InformesComponent implements OnInit {
 
     if (this.vista === 'incidencias') {
       this.dashboard = dashboardIncidencias(i, !modulo ? 'módulo' : this.esGarantias ? 'taller' : 'tablero');
+    } else if (columnas) {
+      this.dashboard = dashboardColumnas(columnas.abiertas.map(estanciaDe), columnas.medidas);
+    } else if (!completadas) {
+      this.dashboard = dashboardExpedientes(e);
     } else if (this.vista === 'tiempos') {
-      this.dashboard =
-        modulo === 'Renting' ? dashboardColumnas(this.estancias.filter(enFiltro)) : dashboardTiemposCiclo(o);
-    } else if (!modulo) {
-      this.dashboard = dashboardGlobal(o, e, i);
+      this.dashboard = dashboardTiemposCiclo(completadas);
     } else {
-      this.dashboard = this.esGarantias ? dashboardExpedientes(e) : dashboardOrdenes(o, i);
+      this.dashboard = modulo ? dashboardOrdenes(o, completadas, i) : dashboardGlobal(o, completadas, e, i);
     }
   }
 

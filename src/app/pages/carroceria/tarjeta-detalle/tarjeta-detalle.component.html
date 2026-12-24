@@ -173,60 +173,79 @@
           </div>
         </div>
 
-        @if (esCarroceria) {
-          <div class="carroceria-tramitacion-box" [class.has-validation-error]="mostrarValidacionCompletado && !puedeCompletarse">
-            <div class="tramitacion-header">
-              <span class="tramitacion-title">🧾 Datos de cierre (Carrocería)</span>
+        <div class="carroceria-tramitacion-box" [class.has-validation-error]="mostrarValidacionCompletado && !puedeCompletarse">
+          <div class="tramitacion-header">
+            <span class="tramitacion-title">🧾 Datos de facturación</span>
+            @if (esCarroceria) {
               <span class="tramitacion-req-badge" [class.is-ready]="puedeCompletarse">
                 {{ puedeCompletarse ? '✓ Listo para completar' : 'Obligatorio para completar' }}
               </span>
-            </div>
-
-            <div class="tramitacion-fields">
-              <div class="tramitacion-field">
-                <label>Factura <span class="req-star">*</span></label>
-                <input
-                  type="text"
-                  [(ngModel)]="tarjeta.factura"
-                  (change)="cambio.emit()"
-                  [readonly]="soloLectura"
-                  placeholder="Ej. FAC-2026-001"
-                  [class.input-invalid]="mostrarValidacionCompletado && faltaFactura"
-                />
-                @if (mostrarValidacionCompletado && faltaFactura) {
-                  <span class="field-error-msg">El campo Factura es obligatorio</span>
-                }
-              </div>
-
-              <div class="tramitacion-field">
-                <label>Método de tramitación <span class="req-star">*</span></label>
-                <input
-                  type="text"
-                  [(ngModel)]="tarjeta.metodoTramitacion"
-                  (change)="cambio.emit()"
-                  [readonly]="soloLectura"
-                  placeholder="Ej. Peritación / Directo / Compañía..."
-                  [class.input-invalid]="mostrarValidacionCompletado && faltaMetodoTramitacion"
-                />
-                @if (mostrarValidacionCompletado && faltaMetodoTramitacion) {
-                  <span class="field-error-msg">El Método de tramitación es obligatorio</span>
-                }
-              </div>
-            </div>
-
-            @if (!soloLectura) {
-            <div class="tramitacion-actions">
-              <button
-                type="button"
-                class="btn-completar-card"
-                (click)="intentarCompletar()"
-              >
-                ✓ Marcar como completada
-              </button>
-            </div>
             }
           </div>
-        }
+
+          <div class="tramitacion-fields">
+            <div class="tramitacion-field tramitacion-field--ancho">
+              <label for="detalle-empresa">Empresa</label>
+              <input
+                type="text"
+                id="detalle-empresa"
+                maxlength="150"
+                list="lista-empresas"
+                [(ngModel)]="tarjeta.empresa"
+                (change)="cambio.emit()"
+                [readonly]="soloLectura"
+                placeholder="A quién se factura: renting, aseguradora, cliente…"
+              />
+              <app-lista-empresas />
+            </div>
+
+            <div class="tramitacion-field">
+              <label for="detalle-factura">Factura @if (esCarroceria) { <span class="req-star">*</span> }</label>
+              <input
+                type="text"
+                id="detalle-factura"
+                maxlength="120"
+                [(ngModel)]="tarjeta.factura"
+                (change)="cambio.emit()"
+                [readonly]="soloLectura"
+                placeholder="Ej. FAC-2026-001"
+                [class.input-invalid]="mostrarValidacionCompletado && faltaFactura"
+              />
+              @if (mostrarValidacionCompletado && faltaFactura) {
+                <span class="field-error-msg">El campo Factura es obligatorio</span>
+              }
+            </div>
+
+            <div class="tramitacion-field">
+              <label for="detalle-tramitacion">Método de tramitación @if (esCarroceria) { <span class="req-star">*</span> }</label>
+              <input
+                type="text"
+                id="detalle-tramitacion"
+                maxlength="150"
+                [(ngModel)]="tarjeta.metodoTramitacion"
+                (change)="cambio.emit()"
+                [readonly]="soloLectura"
+                placeholder="Ej. Peritación / Directo / Compañía..."
+                [class.input-invalid]="mostrarValidacionCompletado && faltaMetodoTramitacion"
+              />
+              @if (mostrarValidacionCompletado && faltaMetodoTramitacion) {
+                <span class="field-error-msg">El Método de tramitación es obligatorio</span>
+              }
+            </div>
+          </div>
+
+          @if (esCarroceria && !soloLectura) {
+          <div class="tramitacion-actions">
+            <button
+              type="button"
+              class="btn-completar-card"
+              (click)="intentarCompletar()"
+            >
+              ✓ Marcar como completada
+            </button>
+          </div>
+          }
+        </div>
 
         <div class="divider"></div>
 
